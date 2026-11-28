@@ -3,6 +3,7 @@
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import { listEarned } from './earned-certifications.js';
 import { listCertifications } from './routes/certifications.js';
 import { defineTool } from './standard/tools.js';
 
@@ -22,6 +23,18 @@ export const tools = [
     entity: 'certification',
     run: async ({ limit }, { db }: { db: Db }) => ({
       result: await listCertifications(db, limit),
+    }),
+  }),
+  defineTool({
+    name: 'list_earned_certifications',
+    description:
+      'List what the user has earned, for a portfolio: the certifications passed (name, issuer, category, pass date, score or grade, expiry date and days until expiry, from the newest passed or scored attempt of each goal) and the online course certificates (title, provider, completion date, certificate link). Newest first. `limit` is the most rows returned in each list (default 50, at most 200).',
+    input: listInput,
+    access: 'read',
+    action: 'read',
+    entity: 'certification',
+    run: async ({ limit }, { db }: { db: Db }) => ({
+      result: await listEarned(db, limit),
     }),
   }),
 ];
