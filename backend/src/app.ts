@@ -8,6 +8,7 @@ import { registerCertificationRoutes } from './routes/certifications.js';
 import { registerDailyWordRoutes } from './routes/daily-words.js';
 import { importPath, registerDataTransferRoutes } from './routes/data-transfer.js';
 import { registerExamAttemptRoutes } from './routes/exam-attempts.js';
+import { registerSearchRoutes } from './routes/search.js';
 import { registerSongRoutes } from './routes/songs.js';
 import { registerStudyPlanRoutes } from './routes/study-plans.js';
 import { registerUserActionRoutes } from './routes/user-actions.js';
@@ -56,6 +57,7 @@ export function createApp(
   registerUserActionRoutes(app, pool, today);
   registerSongRoutes(app, pool);
   registerWordRoutes(app, pool);
+  registerSearchRoutes(app, pool);
   registerDailyWordRoutes(app, pool, today);
   registerDataTransferRoutes(app, pool, today);
   registerWordReviewRoutes(app, pool, today);
