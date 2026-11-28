@@ -1,5 +1,13 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Award, BookOpenText, LayoutDashboard, ListTodo, Music, Settings2 } from 'lucide-react';
+import {
+  Award,
+  BookOpenText,
+  GraduationCap,
+  LayoutDashboard,
+  ListTodo,
+  Music,
+  Settings2,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -22,6 +30,7 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { Toaster } from './components/ui/sonner';
+import { CourseCertificates } from './course-certificates';
 import { DailyWords } from './daily-words';
 import { DataExport, DataImport } from './data-transfer';
 import { ExpiringCertifications } from './exam-attempts';
@@ -47,6 +56,7 @@ const pages = {
   newCertification: '/certifications/new',
   certification: '/certifications/:id',
   editCertification: '/certifications/:id/edit',
+  courseCertificates: '/course-certificates',
   songs: '/songs',
   song: '/songs/:id',
   words: '/words',
@@ -75,6 +85,7 @@ const wordPaths: WordPaths = {
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: ListTodo },
   { to: pages.certifications, label: 'Certifications', icon: Award },
+  { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
   { to: pages.songs, label: 'Song lyrics', icon: Music },
   { to: pages.words, label: 'Vocabulary', icon: BookOpenText },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
@@ -247,6 +258,7 @@ function AppRoutes() {
               path={pages.editCertification}
               element={<EditCertification paths={certificationPaths} />}
             />
+            <Route path={pages.courseCertificates} element={<CourseCertificates />} />
             <Route path={pages.songs} element={<SongList paths={songPaths} />} />
             <Route path={pages.song} element={<SongDetail paths={songPaths} />} />
             <Route path={pages.words} element={<WordList paths={wordPaths} />} />

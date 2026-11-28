@@ -53,7 +53,15 @@ test('the main menu runs Today, the other areas, Dashboard and Settings, with no
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Today', 'Certifications', 'Song lyrics', 'Vocabulary', 'Dashboard', 'Settings']);
+  ).toEqual([
+    'Today',
+    'Certifications',
+    'Course certificates',
+    'Song lyrics',
+    'Vocabulary',
+    'Dashboard',
+    'Settings',
+  ]);
 });
 
 test('each page has its own address and is marked in the main menu', async () => {

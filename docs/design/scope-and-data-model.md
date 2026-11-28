@@ -40,17 +40,18 @@ Candidates listed in the tasks of #28, and what was decided for the first scope:
 
 Screen addresses are kept in one place, `pages` in `frontend/src/app.tsx`.
 
-| Menu            | Address                                           | Screen                                                                                        | Issues             |
-| --------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
-| Dashboard       | `/`                                               | Cards for the nearest exam (days left), today's tasks, expiring soon, and the word of the day | #30, #32, #33, #37 |
-| Certifications  | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)                               | #30                |
-|                 | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                                        | #30                |
-|                 | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan                                | #30, #32, #33      |
-| Pop song lyrics | `/songs`                                          | Song list by album, song search, translation status                                           | #35                |
-|                 | `/songs/:id`                                      | Original and translation side by side line by line (stacked on mobile)                        | #35                |
-| Word list       | `/words`                                          | Word list in frequency order, search                                                          | #36                |
-|                 | `/words/:id`                                      | Meaning, examples, etymology parts, words with the same root                                  | #36                |
-| Settings        | `/settings`                                       | Keep the current screen                                                                       | —                  |
+| Menu                | Address                                           | Screen                                                                                        | Issues             |
+| ------------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
+| Dashboard           | `/`                                               | Cards for the nearest exam (days left), today's tasks, expiring soon, and the word of the day | #30, #32, #33, #37 |
+| Certifications      | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)                               | #30                |
+|                     | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                                        | #30                |
+|                     | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan                                | #30, #32, #33      |
+| Course certificates | `/course-certificates`                            | Gallery of online course certificates, newest first, with add, edit and delete                | #237               |
+| Pop song lyrics     | `/songs`                                          | Song list by album, song search, translation status                                           | #35                |
+|                     | `/songs/:id`                                      | Original and translation side by side line by line (stacked on mobile)                        | #35                |
+| Word list           | `/words`                                          | Word list in frequency order, search                                                          | #36                |
+|                     | `/words/:id`                                      | Meaning, examples, etymology parts, words with the same root                                  | #36                |
+| Settings            | `/settings`                                       | Keep the current screen                                                                       | —                  |
 
 Deletion goes through the shared delete confirmation dialog. When a certification goal is deleted, the dialog says that its attempt records and study plan are deleted with it.
 
