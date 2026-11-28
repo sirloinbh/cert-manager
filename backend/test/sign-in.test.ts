@@ -41,7 +41,7 @@ const signedIn = { headers: { cookie: 'sirloinbh.session_token=good' } };
 test('without a session every /api path but /api/health is 401', async () => {
   await withApi(async (base, checks) => {
     assert.equal((await fetch(`${base}/health`)).status, 200);
-    for (const path of ['/me', '/certifications', '/songs', '/words', '/no-such-path']) {
+    for (const path of ['/me', '/certifications', '/no-such-path']) {
       const response = await fetch(`${base}${path}`);
       assert.equal(response.status, 401, path);
       assert.deepEqual(await response.json(), { error: 'unauthorized' });

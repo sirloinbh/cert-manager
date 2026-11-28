@@ -55,7 +55,7 @@ function fakeApi(
   let actions = options.actions ?? [];
   let listed = 0;
   const completion = /\/api\/user-actions\/(\d+)\/completion/;
-  const empty = { today, certifications: [], attempts: [], tasks: [], words: [] };
+  const empty = { today, certifications: [], attempts: [], tasks: [] };
 
   return fakeRoutes([
     ['GET', '/api/health', () => reply(200, { ok: true, today })],

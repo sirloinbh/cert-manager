@@ -22,8 +22,5 @@ export const shortText = (label: string) =>
     .trim()
     .refine((value) => value.length <= 200, `${label} must be 200 characters or fewer`);
 
-// ?day=YYYY-MM-DD, optional.
-export const dayQuery = z.object({ day: calendarDate('Date').optional() });
-
 // Express leaves req.body undefined without a JSON body; parse {} so field messages stay English.
 export const body = (value: unknown) => value ?? {};

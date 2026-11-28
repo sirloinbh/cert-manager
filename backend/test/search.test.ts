@@ -54,7 +54,7 @@ test('the search asks for the word patterns and answers { results } of content r
       return Promise.resolve({
         rows: [
           { title: 'TOEIC', path: '/certifications/3', snippet: 'english · ETS' },
-          { title: 'x'.repeat(100), path: '/words/9', snippet: null },
+          { title: 'x'.repeat(100), path: '/certifications/9', snippet: null },
         ],
       });
     },
@@ -66,7 +66,7 @@ test('the search asks for the word patterns and answers { results } of content r
     assert.match(asked[0]?.text ?? '', /LIMIT 20/);
     assert.deepEqual(data.results, [
       { title: 'TOEIC', href: '/certifications/3', kind: 'content', snippet: 'english · ETS' },
-      { title: `${'x'.repeat(79)}…`, href: '/words/9', kind: 'content' },
+      { title: `${'x'.repeat(79)}…`, href: '/certifications/9', kind: 'content' },
     ]);
   });
 });
