@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { toast } from './components/ui/sonner';
-import { emptyDailyWords, fakeRoutes, reply } from './test/fake-routes';
+import { fakeRoutes, reply } from './test/fake-routes';
 import { alertCount, type UserAction } from './user-action-data';
 
 const today = '2027-03-08';
@@ -93,7 +93,6 @@ function fakeApi(
     ['GET', '/api/certifications', () => reply(200, empty)],
     ['GET', '/api/exam-attempts/latest', () => reply(200, empty)],
     ['GET', '/api/study-tasks/today', () => reply(200, empty)],
-    ...emptyDailyWords(today),
   ]);
 }
 

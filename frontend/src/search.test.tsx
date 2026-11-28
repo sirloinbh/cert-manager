@@ -14,7 +14,6 @@ const empty = {
   attempts: [],
   tasks: [],
   actions: [],
-  words: [],
   goals: [],
 };
 
