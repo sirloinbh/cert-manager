@@ -61,7 +61,10 @@ test(
             (listed.data.tools as { name: string; annotations: { readOnlyHint: boolean } }[]).map(
               (t) => [t.name, t.annotations.readOnlyHint],
             ),
-            [['list_certifications', true]],
+            [
+              ['list_certifications', true],
+              ['list_earned_certifications', true],
+            ],
           );
 
           assert.equal((await tool(null)).status, 401);
