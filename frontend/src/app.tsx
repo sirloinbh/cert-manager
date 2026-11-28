@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Award, BookOpenText, LayoutDashboard, ListTodo, Music, Settings2 } from 'lucide-react';
+import { Award, LayoutDashboard, ListTodo, Settings2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -22,7 +22,6 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { Toaster } from './components/ui/sonner';
-import { DailyWords } from './daily-words';
 import { DataExport, DataImport } from './data-transfer';
 import { ExpiringCertifications } from './exam-attempts';
 import { type Health, healthText } from './health';
@@ -31,13 +30,8 @@ import { createQueryClient } from './lib/query';
 import { PlanProgress, Week, Weeks } from './plan-weeks';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
-import type { SongPaths } from './song-data';
-import { SongDetail, SongList } from './songs';
 import { TodayTasks } from './study-plan';
 import { UserActionAlerts } from './user-actions';
-import { type WordPaths } from './word-data';
-import { DueWordsCard } from './word-review';
-import { WordDetail, WordList } from './words';
 
 // Every page URL lives here (central docs/directory-rules.md, docs/design/scope-and-data-model.md section 3).
 const pages = {
@@ -47,10 +41,6 @@ const pages = {
   newCertification: '/certifications/new',
   certification: '/certifications/:id',
   editCertification: '/certifications/:id/edit',
-  songs: '/songs',
-  song: '/songs/:id',
-  words: '/words',
-  word: '/words/:id',
   settings: '/settings',
 } as const;
 
@@ -61,22 +51,10 @@ const certificationPaths: CertificationPaths = {
   edit: (id) => generatePath(pages.editCertification, { id: String(id) }),
 };
 
-const songPaths: SongPaths = {
-  list: pages.songs,
-  detail: (id) => generatePath(pages.song, { id: String(id) }),
-};
-
-const wordPaths: WordPaths = {
-  list: pages.words,
-  detail: (id) => generatePath(pages.word, { id: String(id) }),
-};
-
 // Main menu (LNB) items, in display order.
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: ListTodo },
   { to: pages.certifications, label: 'Certifications', icon: Award },
-  { to: pages.songs, label: 'Song lyrics', icon: Music },
-  { to: pages.words, label: 'Vocabulary', icon: BookOpenText },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
@@ -114,7 +92,6 @@ function DashboardViews({ today }: { today: string }) {
           <UpcomingExams paths={certificationPaths} />
           <ExpiringCertifications paths={certificationPaths} />
           <PlanProgress paths={certificationPaths} />
-          <DueWordsCard paths={wordPaths} />
         </div>
       )}
     </div>
@@ -188,7 +165,6 @@ function AppRoutes() {
   const health = useHealth();
   const today = useServiceToday();
   return (
-    // The song search box takes its value from the URL, and React says not to update a typed value in a transition.
     <BrowserRouter useTransitions={false}>
       <SignInGate>
         <AppShell
@@ -207,10 +183,7 @@ function AppRoutes() {
               path={pages.today}
               element={
                 <Page title="Today" health={health}>
-                  <div className="grid gap-4 lg:grid-cols-2">
-                    <TodayTasks paths={certificationPaths} />
-                    <DailyWords paths={wordPaths} />
-                  </div>
+                  <TodayTasks paths={certificationPaths} />
                 </Page>
               }
             />
@@ -247,10 +220,6 @@ function AppRoutes() {
               path={pages.editCertification}
               element={<EditCertification paths={certificationPaths} />}
             />
-            <Route path={pages.songs} element={<SongList paths={songPaths} />} />
-            <Route path={pages.song} element={<SongDetail paths={songPaths} />} />
-            <Route path={pages.words} element={<WordList paths={wordPaths} />} />
-            <Route path={pages.word} element={<WordDetail paths={wordPaths} />} />
             <Route
               path={pages.settings}
               element={

@@ -34,23 +34,19 @@ Candidates listed in the tasks of #28, and what was decided for the first scope:
 | Goal status   | The user chooses it. When "passed" is entered in an attempt record, the app asks whether to change the goal status to "passed"                                   |
 | Pass judgment | The app does not judge. The user enters the attempt result (passed, failed, score, grade). The app only shows "goal achieved" by comparing with the target score |
 | Expiring soon | Show "expiring soon" when 90 days or fewer remain until the expiry date, and "expired" after it passes                                                           |
-| Menu          | Dashboard · Certifications · Pop song lyrics · Word list · Settings                                                                                              |
+| Menu          | Today · Certifications · Dashboard · Settings                                                                                                                    |
 
 ## 3. Screens
 
-Screen addresses are kept in one place, `pages` in `frontend/src/app.tsx`.
+Screen addresses are kept in one place, `pages` in `frontend/src/app.tsx`. The song lyrics and vocabulary screens were removed in #232 (epic #231); `/songs` and `/words` redirect to Today.
 
-| Menu            | Address                                           | Screen                                                                                        | Issues             |
-| --------------- | ------------------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------ |
-| Dashboard       | `/`                                               | Cards for the nearest exam (days left), today's tasks, expiring soon, and the word of the day | #30, #32, #33, #37 |
-| Certifications  | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)                               | #30                |
-|                 | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                                        | #30                |
-|                 | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan                                | #30, #32, #33      |
-| Pop song lyrics | `/songs`                                          | Song list by album, song search, translation status                                           | #35                |
-|                 | `/songs/:id`                                      | Original and translation side by side line by line (stacked on mobile)                        | #35                |
-| Word list       | `/words`                                          | Word list in frequency order, search                                                          | #36                |
-|                 | `/words/:id`                                      | Meaning, examples, etymology parts, words with the same root                                  | #36                |
-| Settings        | `/settings`                                       | Keep the current screen                                                                       | —                  |
+| Menu           | Address                                           | Screen                                                                   | Issues        |
+| -------------- | ------------------------------------------------- | ------------------------------------------------------------------------ | ------------- |
+| Dashboard      | `/`                                               | Cards for the nearest exam (days left), today's tasks, and expiring soon | #30, #32, #33 |
+| Certifications | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)          | #30           |
+|                | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                   | #30           |
+|                | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan           | #30, #32, #33 |
+| Settings       | `/settings`                                       | Keep the current screen                                                  | —             |
 
 Deletion goes through the shared delete confirmation dialog. When a certification goal is deleted, the dialog says that its attempt records and study plan are deleted with it.
 

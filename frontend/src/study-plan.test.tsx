@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { App } from './app';
 import type { Certification } from './certification-data';
 import type { StudyStage, StudyTask, TodayTask } from './study-plan-data';
-import { emptyDailyWords, fakeRoutes, reply } from './test/fake-routes';
+import { fakeRoutes, reply } from './test/fake-routes';
 
 const today = '2026-10-30';
 
@@ -77,7 +77,6 @@ function fakeApi(
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
-    ...emptyDailyWords(today),
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: options.todayTasks ?? [] })],
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [goal] })],
