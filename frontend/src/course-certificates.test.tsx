@@ -3,7 +3,7 @@ import { expect, test } from 'vitest';
 
 import { App } from './app';
 import type { CourseCertificate } from './course-certificate-data';
-import { emptyDailyWords, fakeRoutes, reply } from './test/fake-routes';
+import { fakeRoutes, reply } from './test/fake-routes';
 
 const today = '2026-10-30';
 
@@ -28,7 +28,6 @@ function fakeApi(
   return fakeRoutes([
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
-    ...emptyDailyWords(today),
     [
       'GET',
       '/api/course-certificates',

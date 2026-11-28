@@ -19,7 +19,6 @@ const health = (body: object, status = 200) =>
             attempts: [],
             tasks: [],
             actions: [],
-            words: [],
             goals: [],
           }),
     ),
@@ -53,15 +52,7 @@ test('the main menu runs Today, the other areas, Dashboard and Settings, with no
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual([
-    'Today',
-    'Certifications',
-    'Course certificates',
-    'Song lyrics',
-    'Vocabulary',
-    'Dashboard',
-    'Settings',
-  ]);
+  ).toEqual(['Today', 'Certifications', 'Course certificates', 'Dashboard', 'Settings']);
 });
 
 test('each page has its own address and is marked in the main menu', async () => {
@@ -99,6 +90,17 @@ test('an unknown address falls back to the Today page', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
   expect(window.location.pathname).toBe('/');
 });
+
+test.each(['/songs', '/songs/1', '/words', '/words/1'])(
+  'the removed address %s falls back to the Today page (#232)',
+  async (from) => {
+    health({ today: '2026-10-26' });
+    window.history.replaceState(null, '', from);
+    render(<App />);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/');
+  },
+);
 
 test.each([
   ['/week', '/dashboard?view=week', 'Week'],

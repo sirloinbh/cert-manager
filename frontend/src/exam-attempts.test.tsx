@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { App } from './app';
 import type { Certification } from './certification-data';
 import type { ExamAttempt, LatestAttempt } from './exam-attempt-data';
-import { emptyDailyWords, type FakeRequest, fakeRoutes, reply } from './test/fake-routes';
+import { type FakeRequest, fakeRoutes, reply } from './test/fake-routes';
 
 const today = '2026-10-30';
 
@@ -59,7 +59,6 @@ function fakeApi(
 
   return fakeRoutes([
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
-    ...emptyDailyWords(today),
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
     [
