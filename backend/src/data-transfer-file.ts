@@ -2,6 +2,7 @@ import { z } from 'zod/v4';
 
 import { exportVersion } from './data-transfer.js';
 import { certificationInput } from './routes/certifications.js';
+import { courseCertificateInput } from './routes/course-certificates.js';
 import { attemptInput } from './routes/exam-attempts.js';
 import { stageInput, taskInput } from './routes/study-plans.js';
 import { actionInput } from './routes/user-actions.js';
@@ -33,6 +34,7 @@ const examAttempt = attemptInput.safeExtend({
 const studyStage = stageInput.safeExtend({ ...row, certificationId: id, position });
 const studyTask = taskInput.safeExtend({ ...row, stageId: id, position, completedAt });
 const userAction = actionInput.safeExtend({ ...row, completedAt });
+const courseCertificate = courseCertificateInput.safeExtend(row);
 
 export type ImportFile = z.infer<typeof importFile>;
 
@@ -50,6 +52,10 @@ export const importFile = z
           studyStages: z.array(studyStage, { error: 'Study stages must be a list' }),
           studyTasks: z.array(studyTask, { error: 'Study tasks must be a list' }),
           userActions: z.array(userAction, { error: 'Custom tasks must be a list' }),
+          // Files exported before course certificates existed have no such list; it reads as empty.
+          courseCertificates: z
+            .array(courseCertificate, { error: 'Course certificates must be a list' })
+            .default([]),
         },
         { error: 'The file has no tables' },
       ),

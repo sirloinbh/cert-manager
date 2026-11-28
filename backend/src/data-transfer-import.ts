@@ -13,6 +13,7 @@ import type { ImportFile } from './data-transfer-file.js';
 //   studyStages     certification + title
 //   studyTasks      stage + title
 //   userActions     title + reminder start date
+//   courseCertificates  title + provider + completion date
 
 type TableResult = { added: number; skipped: number };
 type ImportResult = Record<keyof ImportFile['tables'], TableResult>;
@@ -31,6 +32,7 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
     studyStages: { added: 0, skipped: 0 },
     studyTasks: { added: 0, skipped: 0 },
     userActions: { added: 0, skipped: 0 },
+    courseCertificates: { added: 0, skipped: 0 },
   };
   // Records one row: existing means skipped, otherwise added.
   const count = (name: keyof ImportResult, existed: boolean) => {
@@ -199,6 +201,33 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
       );
     }
     count('userActions', existing !== undefined);
+  }
+
+  for (const item of tables.courseCertificates) {
+    const existing = await one(
+      client,
+      `SELECT id FROM course_certificates WHERE title = $1 AND provider = $2 AND completed_on = $3 LIMIT 1`,
+      [item.title, item.provider, item.completedOn],
+    );
+    if (existing === undefined) {
+      await client.query(
+        `INSERT INTO course_certificates
+           (title, provider, course_url, credential_url, completed_on, hours, memo, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        [
+          item.title,
+          item.provider,
+          item.courseUrl,
+          item.credentialUrl,
+          item.completedOn,
+          item.hours,
+          item.memo,
+          item.createdAt,
+          item.updatedAt,
+        ],
+      );
+    }
+    count('courseCertificates', existing !== undefined);
   }
 
   return result;

@@ -172,6 +172,23 @@ These are things the app cannot do for the user, such as registration and checki
 - Visibility condition (computed): `completed_at IS NULL` and `remind_from <= today`. Nearest deadline first, with tasks that have no deadline last.
 - They are personal data, so they are not seeded in a migration.
 
+### `course_certificates`: online course completion certificates (#236, `013`)
+
+Certificates earned on the web (Udemy, Coursera and similar). They are not exams, so they live apart from `certifications` and `exam_attempts` and have no goal, status or expiry.
+
+| Column           | Type                       | Meaning and rules                                               |
+| ---------------- | -------------------------- | --------------------------------------------------------------- |
+| `title`          | `text NOT NULL`            | Course or certificate name. 1 to 200 characters                 |
+| `provider`       | `text NOT NULL DEFAULT ''` | Platform or school, up to 200 characters. `''` if not set       |
+| `course_url`     | `text NOT NULL DEFAULT ''` | Course page. `''` if none. Accepts only `http` and `https`      |
+| `credential_url` | `text NOT NULL DEFAULT ''` | Certificate link. `''` if none. Accepts only `http` and `https` |
+| `completed_on`   | `date NOT NULL`            | Completion date                                                 |
+| `hours`          | `integer NULL`             | Whole hours of the course, 1 to 10000. `NULL` if not known      |
+| `memo`           | `text NOT NULL DEFAULT ''` | Notes                                                           |
+
+- Listed with the newest completion first. They are personal data, so they are not seeded in a migration.
+- They are part of the personal data export and restore (`courseCertificates`). A restore skips a row whose title, provider and completion date already exist.
+
 ## 6. English study area
 
 ### Songs and lyrics (#35, `007`)
@@ -234,6 +251,7 @@ This table is for "store the source URL and the fetch date together" in section 
 ```
 certifications 1─* exam_attempts
 certifications 1─* study_stages 1─* study_tasks
+course_certificates (stand alone)
 
 artists 1─* albums 1─* album_tracks *─1 songs 1─* lyric_lines
 artists 1─* songs
