@@ -5,6 +5,7 @@ import { types } from 'pg';
 
 import { tools } from './ai-tools.js';
 import { registerCertificationRoutes } from './routes/certifications.js';
+import { registerCourseCertificateRoutes } from './routes/course-certificates.js';
 import { registerDailyWordRoutes } from './routes/daily-words.js';
 import { importPath, registerDataTransferRoutes } from './routes/data-transfer.js';
 import { registerExamAttemptRoutes } from './routes/exam-attempts.js';
@@ -53,6 +54,7 @@ export function createApp(
   app.get('/api/me', meHandler);
   registerCertificationRoutes(app, pool, today);
   registerExamAttemptRoutes(app, pool, today);
+  registerCourseCertificateRoutes(app, pool);
   registerStudyPlanRoutes(app, pool, today);
   registerUserActionRoutes(app, pool, today);
   registerSongRoutes(app, pool);

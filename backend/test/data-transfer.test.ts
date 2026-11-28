@@ -64,6 +64,7 @@ test('the export has a version, the export time and every included table', async
         'studyStages',
         'studyTasks',
         'userActions',
+        'courseCertificates',
       ]);
       assert.equal(tables.certifications?.length, 1);
       assert.equal((tables.certifications?.[0] as typeof goal).targetExamDate, '2027-04-10');

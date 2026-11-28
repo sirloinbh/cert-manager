@@ -104,6 +104,23 @@ export const exportTables: readonly Table[] = [
     select: `SELECT id, title, note, link_url AS "linkUrl", remind_from AS "remindFrom", due_date AS "dueDate",
       completed_at AS "completedAt", ${stamps} FROM user_actions ORDER BY id`,
   },
+  {
+    name: 'courseCertificates',
+    columns: [
+      'id',
+      'title',
+      'provider',
+      'courseUrl',
+      'credentialUrl',
+      'completedOn',
+      'hours',
+      'memo',
+      'createdAt',
+      'updatedAt',
+    ],
+    select: `SELECT id, title, provider, course_url AS "courseUrl", credential_url AS "credentialUrl",
+      completed_on AS "completedOn", hours, memo, ${stamps} FROM course_certificates ORDER BY id`,
+  },
 ];
 
 type ExportTables = Record<string, Record<string, unknown>[]>;
