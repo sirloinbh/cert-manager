@@ -40,13 +40,14 @@ Candidates listed in the tasks of #28, and what was decided for the first scope:
 
 Screen addresses are kept in one place, `pages` in `frontend/src/app.tsx`. The song lyrics and vocabulary screens were removed in #232 (epic #231); `/songs` and `/words` redirect to Today.
 
-| Menu           | Address                                           | Screen                                                                   | Issues        |
-| -------------- | ------------------------------------------------- | ------------------------------------------------------------------------ | ------------- |
-| Dashboard      | `/`                                               | Cards for the nearest exam (days left), today's tasks, and expiring soon | #30, #32, #33 |
-| Certifications | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)          | #30           |
-|                | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                   | #30           |
-|                | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan           | #30, #32, #33 |
-| Settings       | `/settings`                                       | Keep the current screen                                                  | —             |
+| Menu                | Address                                           | Screen                                                                         | Issues        |
+| ------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ | ------------- |
+| Dashboard           | `/`                                               | Cards for the nearest exam (days left), today's tasks, and expiring soon       | #30, #32, #33 |
+| Certifications      | `/certifications`                                 | Goal list (grouped by category and ordered by target exam date)                | #30           |
+|                     | `/certifications/new`, `/certifications/:id/edit` | Create and edit a goal                                                         | #30           |
+|                     | `/certifications/:id`                             | Detail: goal info, attempt and acquisition records, study plan                 | #30, #32, #33 |
+| Course certificates | `/course-certificates`                            | Gallery of online course certificates, newest first, with add, edit and delete | #237          |
+| Settings            | `/settings`                                       | Keep the current screen                                                        | —             |
 
 Deletion goes through the shared delete confirmation dialog. When a certification goal is deleted, the dialog says that its attempt records and study plan are deleted with it.
 

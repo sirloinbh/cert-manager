@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Award, LayoutDashboard, ListTodo, Settings2 } from 'lucide-react';
+import { Award, GraduationCap, LayoutDashboard, ListTodo, Settings2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -22,6 +22,7 @@ import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { Toaster } from './components/ui/sonner';
+import { CourseCertificates } from './course-certificates';
 import { DataExport, DataImport } from './data-transfer';
 import { ExpiringCertifications } from './exam-attempts';
 import { type Health, healthText } from './health';
@@ -41,6 +42,7 @@ const pages = {
   newCertification: '/certifications/new',
   certification: '/certifications/:id',
   editCertification: '/certifications/:id/edit',
+  courseCertificates: '/course-certificates',
   settings: '/settings',
 } as const;
 
@@ -55,6 +57,7 @@ const certificationPaths: CertificationPaths = {
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: ListTodo },
   { to: pages.certifications, label: 'Certifications', icon: Award },
+  { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
@@ -220,6 +223,7 @@ function AppRoutes() {
               path={pages.editCertification}
               element={<EditCertification paths={certificationPaths} />}
             />
+            <Route path={pages.courseCertificates} element={<CourseCertificates />} />
             <Route
               path={pages.settings}
               element={
