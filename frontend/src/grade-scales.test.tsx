@@ -139,6 +139,8 @@ function fakeApi(
         return reply(201, { certification: current });
       },
     ],
+    // The goal list shows each goal's plan progress.
+    ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [current] })],
     [
       'PATCH',

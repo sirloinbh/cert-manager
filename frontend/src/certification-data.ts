@@ -98,6 +98,21 @@ export function groupByCategory(list: Certification[]) {
 // Goals still heading for the exam; taken, passed and failed ones have had theirs.
 const preparing: Status[] = ['planned', 'studying', 'registered'];
 
+export const certificationViews = [
+  { value: 'to-earn', label: 'To earn' },
+  { value: 'earned', label: 'Earned' },
+] as const;
+export type CertificationView = (typeof certificationViews)[number]['value'];
+
+/** The list view a `?view=` value asks for; anything else is To earn. */
+export const asCertificationView = (value: string | null): CertificationView =>
+  value === 'earned' ? 'earned' : 'to-earn';
+
+/** The goals a view shows: Earned is `passed` alone, To earn is every other status. Order is kept. */
+export function inView(list: Certification[], view: CertificationView) {
+  return list.filter((item) => (item.status === 'passed') === (view === 'earned'));
+}
+
 /** The issuers already used, most used first (ties in alphabetical order); blank issuers are left out. */
 export function usedIssuers(list: Pick<Certification, 'issuer'>[]) {
   const counts = new Map<string, number>();
