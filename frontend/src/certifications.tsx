@@ -1,16 +1,19 @@
 import { Award, Pencil, Plus, Trash2 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
+  asCertificationView,
   categories,
   categoryLabels,
   type Certification,
   certificationApi,
   type CertificationInput,
   type CertificationPaths,
+  certificationViews,
   examCountdown,
   groupByCategory,
+  inView,
   statuses,
   statusLabels,
   upcomingExams,
@@ -29,6 +32,7 @@ import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
+import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
@@ -36,12 +40,13 @@ import { ExamAttempts } from './exam-attempts';
 import { controlClass, toNumber } from './form-fields';
 import { gradeLabel, type GradeScale } from './grade-scale-data';
 import { RequestError } from './lib/api';
-import { formatDate } from './lib/format';
+import { formatDate, plural } from './lib/format';
 import { errorText, useNotice } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { StudyPaceMessage } from './study-pace';
 import { StudyPlan } from './study-plan';
 import type { StudyStage } from './study-plan-data';
+import { studyPlanApi } from './study-plan-data';
 import { useGradeScales } from './use-grade-scales';
 import { useLoad } from './use-load';
 
@@ -89,9 +94,42 @@ function ExamDate({ item }: { item: Certification }) {
   );
 }
 
+const loadProgress = () => studyPlanApi.progress();
+
+/** Study plan progress and the target, for a goal still to earn. */
+function ToEarnDetails({
+  item,
+  progress,
+}: {
+  item: Certification;
+  progress: { done: number; total: number } | undefined;
+}) {
+  return (
+    <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-body-sm">
+      <dt className="text-muted-foreground">Target score</dt>
+      <dd>{item.targetScore === null ? 'Not set' : item.targetScore}</dd>
+      <dt className="text-muted-foreground">Study plan</dt>
+      <dd>
+        {progress
+          ? `${progress.done} of ${plural(progress.total, 'task')} done`
+          : 'No study plan yet'}
+      </dd>
+    </dl>
+  );
+}
+
 export function CertificationList({ paths }: { paths: CertificationPaths }) {
   const loaded = useLoad('all', loadList);
+  const progressLoaded = useLoad('progress', loadProgress);
   const { scales } = useGradeScales();
+  const [params, setParams] = useSearchParams();
+  const view = asCertificationView(params.get('view'));
+  const progressByGoal = new Map(
+    progressLoaded.state === 'ok'
+      ? progressLoaded.data.goals.map((goal) => [goal.certificationId, goal])
+      : [],
+  );
+  const shown = loaded.state === 'ok' ? inView(loaded.data.certifications, view) : [];
   const addButton = (
     <Button asChild>
       <Link to={paths.create}>
@@ -112,6 +150,16 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
           }}
         />
       ) : null}
+      {loaded.state === 'ok' && loaded.data.certifications.length > 0 ? (
+        <SegmentedControl
+          label="Certification view"
+          options={certificationViews}
+          value={view}
+          onValueChange={(next) =>
+            setParams(next === 'to-earn' ? {} : { view: next }, { replace: true })
+          }
+        />
+      ) : null}
       {loaded.state === 'ok' && loaded.data.certifications.length === 0 ? (
         <EmptyState
           className="break-keep"
@@ -121,8 +169,20 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
           action={addButton}
         />
       ) : null}
+      {loaded.state === 'ok' && loaded.data.certifications.length > 0 && shown.length === 0 ? (
+        <EmptyState
+          className="break-keep"
+          icon={<Award />}
+          title={view === 'earned' ? 'No earned certifications yet' : 'Nothing left to earn'}
+          description={
+            view === 'earned'
+              ? 'A goal moves here when its status is set to Passed.'
+              : 'Every goal is passed. Add a goal to plan the next one.'
+          }
+        />
+      ) : null}
       {loaded.state === 'ok'
-        ? groupByCategory(loaded.data.certifications).map(({ category, items }) => (
+        ? groupByCategory(shown).map(({ category, items }) => (
             <section
               key={category}
               aria-labelledby={`category-${category}`}
@@ -161,6 +221,9 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
                     <p className="text-body-sm">
                       <ExamDate item={item} />
                     </p>
+                    {view === 'to-earn' ? (
+                      <ToEarnDetails item={item} progress={progressByGoal.get(item.id)} />
+                    ) : null}
                   </li>
                 ))}
               </ul>

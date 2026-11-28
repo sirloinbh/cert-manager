@@ -6,6 +6,7 @@ import { z } from 'zod/v4';
 import { exportTables } from './data-transfer.js';
 import { importFile } from './data-transfer-file.js';
 import { certificationInput, certificationStatusInput } from './routes/certifications.js';
+import { courseCertificateInput } from './routes/course-certificates.js';
 import { learnedInput } from './routes/daily-words.js';
 import { attemptInput } from './routes/exam-attempts.js';
 import { searchQuery } from './routes/search.js';
@@ -132,6 +133,30 @@ const routes: Record<string, Operation> = {
   },
   'DELETE /api/study-tasks/:id': { summary: 'Delete a study task', status: [204, 400, 404] },
 
+  'GET /api/course-certificates': {
+    summary: 'List online course certificates, newest completion first',
+    status: [200],
+  },
+  'GET /api/course-certificates/:id': {
+    summary: 'Get one online course certificate',
+    status: [200, 400, 404],
+  },
+  'POST /api/course-certificates': {
+    summary:
+      'Add an online course certificate; the links must be http or https and the hours a whole number from 1 to 10000',
+    body: ['CourseCertificate', courseCertificateInput],
+    status: [201, 400],
+  },
+  'PUT /api/course-certificates/:id': {
+    summary: 'Replace an online course certificate; the same rules as adding apply',
+    body: ['CourseCertificate', courseCertificateInput],
+    status: [200, 400, 404],
+  },
+  'DELETE /api/course-certificates/:id': {
+    summary: 'Delete an online course certificate',
+    status: [204, 400, 404],
+  },
+
   'GET /api/user-actions': {
     summary: 'List the custom tasks shown as alerts',
     status: [200],
@@ -189,12 +214,12 @@ const routes: Record<string, Operation> = {
 
   'GET /api/data-transfer/export': {
     summary:
-      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks and custom tasks); words and songs are left out',
+      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates); words and songs are left out',
     status: [200],
   },
   'GET /api/data-transfer/export/:table': {
     summary:
-      'Download one table of the export as a CSV file for a spreadsheet; the table is certifications, examAttempts, studyStages, studyTasks or userActions',
+      'Download one table of the export as a CSV file for a spreadsheet; the table is certifications, examAttempts, studyStages, studyTasks, userActions or courseCertificates',
     params: { table: z.enum(exportTables.map((table) => table.name) as [string, ...string[]]) },
     produces: 'text/csv',
     status: [200, 404],

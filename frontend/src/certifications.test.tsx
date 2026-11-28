@@ -31,7 +31,18 @@ const goal = (
 
 // An in-memory stand-in for the API. The list is served in the order the test gives it, which is the server's order
 // (category, then nearest exam, then id), so the screen is what is tested, not a copy of the server's sort.
-function fakeApi(initial: Certification[] = [], options: { deleteFails?: boolean } = {}) {
+function fakeApi(
+  initial: Certification[] = [],
+  options: {
+    deleteFails?: boolean;
+    progress?: {
+      certificationId: number;
+      certificationName: string;
+      total: number;
+      done: number;
+    }[];
+  } = {},
+) {
   let store = [...initial];
   let nextId = Math.max(0, ...store.map((item) => item.id)) + 1;
   const save = (id: number, body: Record<string, unknown>) =>
@@ -53,7 +64,7 @@ function fakeApi(initial: Certification[] = [], options: { deleteFails?: boolean
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
     ['GET', /\/api\/certifications\/\d+\/attempts/, () => reply(200, { today, attempts: [] })],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: [] })],
-    ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],
+    ['GET', '/api/study-tasks/progress', () => reply(200, { goals: options.progress ?? [] })],
     ['GET', /\/api\/certifications\/\d+\/plan/, () => reply(200, { today, stages: [] })],
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
@@ -134,15 +145,11 @@ const open = (path: string) => {
   render(<App />);
 };
 
-test('the list groups goals by category with counts, nearest exam first and days left', async () => {
+test('the list groups the goals still to earn by category with counts, nearest exam first and days left', async () => {
   fakeApi([toeic, awsCp, engineer, license]);
   open('/certifications');
   const groups = await screen.findAllByRole('heading', { level: 2 });
-  expect(groups.map((heading) => heading.textContent)).toEqual([
-    'English1',
-    'Development2',
-    'Life1',
-  ]);
+  expect(groups.map((heading) => heading.textContent)).toEqual(['English1', 'Development2']);
   const dev = screen.getByRole('heading', { level: 2, name: /Development/ }).closest('section')!;
   const items = within(dev).getAllByRole('listitem');
   expect(items.map((item) => within(item).getByRole('heading', { level: 3 }).textContent)).toEqual([
@@ -152,12 +159,70 @@ test('the list groups goals by category with counts, nearest exam first and days
   expect(items[0]).toHaveTextContent('Nov 20, 2026 · 21 days left');
   expect(items[0]).toHaveTextContent('Studying');
   expect(items[1]).toHaveTextContent('Exam date not set');
-  expect(screen.getByRole('link', { name: '운전면허' }).closest('li')).toHaveTextContent(
-    '5 days ago',
-  );
   expect(screen.getByRole('link', { name: '토익' }).closest('li')).toHaveTextContent(
     'YBM · 900점 이상',
   );
+});
+
+test('To earn lists every status but passed, and Earned lists passed ones only', async () => {
+  const failed = goal({ id: 5, name: 'OPIc', category: 'english', status: 'failed' });
+  fakeApi([toeic, awsCp, engineer, license, failed]);
+  open('/certifications');
+  await screen.findByRole('link', { name: '토익' });
+  expect(screen.queryByRole('link', { name: '운전면허' })).toBeNull();
+  expect(screen.getByRole('link', { name: 'OPIc' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: '정보처리기사' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Earned' }));
+  expect(await screen.findByRole('link', { name: '운전면허' })).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: '토익' })).toBeNull();
+  expect(screen.queryByRole('link', { name: 'OPIc' })).toBeNull();
+  expect(window.location.search).toBe('?view=earned');
+  expect(screen.getByRole('link', { name: '운전면허' }).closest('li')).toHaveTextContent(
+    '5 days ago',
+  );
+});
+
+test('an opened ?view=earned address shows Earned, and a goal with no exam date comes after dated ones', async () => {
+  fakeApi([toeic, engineer, license]);
+  open('/certifications?view=earned');
+  expect(await screen.findByRole('link', { name: '운전면허' })).toBeInTheDocument();
+  expect(screen.getByRole('radio', { name: 'Earned' })).toBeChecked();
+  fireEvent.click(screen.getByRole('radio', { name: 'To earn' }));
+  const links = await screen.findAllByRole('link', { name: /토익|정보처리기사/ });
+  expect(links.map((link) => link.textContent)).toEqual(['토익', '정보처리기사']);
+  expect(window.location.search).toBe('');
+});
+
+test('a goal to earn shows its target score and study plan progress', async () => {
+  fakeApi([toeic, awsCp], {
+    progress: [{ certificationId: 1, certificationName: '토익', total: 4, done: 1 }],
+  });
+  open('/certifications');
+  const toeicRow = (await screen.findByRole('link', { name: '토익' })).closest('li')!;
+  await waitFor(() => expect(toeicRow).toHaveTextContent('1 of 4 tasks done'));
+  expect(toeicRow).toHaveTextContent('Target score900');
+  expect(toeicRow).toHaveTextContent('Dec 13, 2026 · 44 days left');
+  const awsRow = screen.getByRole('link', { name: 'AWS Cloud Practitioner' }).closest('li')!;
+  expect(awsRow).toHaveTextContent('Target scoreNot set');
+  expect(awsRow).toHaveTextContent('No study plan yet');
+});
+
+test('each view has its own empty state', async () => {
+  fakeApi([license]);
+  open('/certifications');
+  expect(await screen.findByRole('heading', { name: 'Nothing left to earn' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('radio', { name: 'Earned' }));
+  expect(await screen.findByRole('link', { name: '운전면허' })).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Nothing left to earn' })).toBeNull();
+});
+
+test('the Earned view says so when no goal has passed', async () => {
+  fakeApi([toeic]);
+  open('/certifications?view=earned');
+  expect(
+    await screen.findByRole('heading', { name: 'No earned certifications yet' }),
+  ).toBeInTheDocument();
 });
 
 test('with no goals the list offers to add the first one', async () => {

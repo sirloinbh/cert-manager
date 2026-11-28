@@ -83,6 +83,7 @@ const file = (tables: Record<string, unknown[]> = {}, extra: Record<string, unkn
     studyStages: [stage],
     studyTasks: [task],
     userActions: [],
+    courseCertificates: [],
     ...tables,
   },
   ...extra,
@@ -183,4 +184,52 @@ test('a backup larger than the usual 256kb limit is accepted', async () => {
     });
     assert.equal(status, 200, JSON.stringify(data));
   });
+});
+
+const course = {
+  id: 4,
+  title: 'Docker Mastery',
+  provider: 'Udemy',
+  courseUrl: 'https://www.udemy.com/course/docker/',
+  credentialUrl: '',
+  completedOn: '2027-02-01',
+  hours: 20,
+  memo: '',
+  createdAt: stamp,
+  updatedAt: stamp,
+};
+
+test('a course certificate that breaks a rule of the app is refused', async () => {
+  await refused(file({ courseCertificates: [{ ...course, hours: 0 }] }), /Hours must be 1 or more/);
+  await refused(
+    file({ courseCertificates: [{ ...course, courseUrl: 'javascript:alert(1)' }] }),
+    /http or https/,
+  );
+  await refused(file({ courseCertificates: [course, course] }), /appears twice/);
+});
+
+test('a file exported before course certificates existed still imports', async () => {
+  const { pool } = fakePool();
+  const old = file();
+  delete (old.tables as Record<string, unknown>).courseCertificates;
+  await withApi(pool, async (call) => {
+    const { status, data } = await call(path, { method: 'POST', body: old });
+    assert.equal(status, 200, JSON.stringify(data));
+    const result = data.result as Record<string, { added: number; skipped: number }>;
+    assert.deepEqual(result.courseCertificates, { added: 0, skipped: 0 });
+  });
+});
+
+test('a course certificate is added when its title, provider and date are new', async () => {
+  const { pool, queries } = fakePool();
+  await withApi(pool, async (call) => {
+    const { status, data } = await call(path, {
+      method: 'POST',
+      body: file({ courseCertificates: [course] }),
+    });
+    assert.equal(status, 200, JSON.stringify(data));
+    const result = data.result as Record<string, { added: number; skipped: number }>;
+    assert.deepEqual(result.courseCertificates, { added: 1, skipped: 0 });
+  });
+  assert.ok(queries.some((query) => /INSERT INTO course_certificates/.test(query.text)));
 });
