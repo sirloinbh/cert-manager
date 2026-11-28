@@ -7,10 +7,8 @@ import { exportTables } from './data-transfer.js';
 import { importFile } from './data-transfer-file.js';
 import { certificationInput, certificationStatusInput } from './routes/certifications.js';
 import { courseCertificateInput } from './routes/course-certificates.js';
-import { learnedInput } from './routes/daily-words.js';
 import { attemptInput } from './routes/exam-attempts.js';
 import { searchQuery } from './routes/search.js';
-import { lyricsInput, translationInput } from './routes/songs.js';
 import {
   completionInput as taskCompletionInput,
   rangeQuery,
@@ -18,9 +16,7 @@ import {
   taskInput,
 } from './routes/study-plans.js';
 import { actionInput, completionInput as actionCompletionInput } from './routes/user-actions.js';
-import { reviewInput } from './routes/word-reviews.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
-import { dayQuery } from './validation.js';
 
 // Every registered route must appear here exactly once (checked when building).
 // Every route that reads an id, a body or a query also answers 400 when validation fails.
@@ -174,47 +170,15 @@ const routes: Record<string, Operation> = {
   },
   'DELETE /api/user-actions/:id': { summary: 'Delete a custom task', status: [204, 400, 404] },
 
-  'GET /api/songs': { summary: 'List songs with their translation status', status: [200] },
-  'GET /api/songs/:id': { summary: 'Get one song with its lyric lines', status: [200, 400, 404] },
-  'PUT /api/songs/:id/lyrics': {
-    summary: 'Replace the original lyrics of a song; translations of unchanged lines are kept',
-    body: ['SongLyrics', lyricsInput],
-    status: [200, 400, 404],
-  },
-  'PUT /api/songs/:id/translation': {
-    summary:
-      'Save the translation of a song; its non-blank line count must equal the original lyric lines',
-    body: ['SongTranslation', translationInput],
-    status: [200, 400, 404],
-  },
-
   'GET /api/search': {
     summary:
-      'Search certifications, songs and words for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+      'Search certifications for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
     query: searchQuery,
     status: [200, 400],
   },
-  'GET /api/words': { summary: 'List words', status: [200] },
-  'GET /api/words/:id': { summary: 'Get one word', status: [200, 400, 404] },
-  'GET /api/daily-words': {
-    summary:
-      'Get the words saved for a day (today by default); read only, a day with no words answers an empty list',
-    query: dayQuery,
-    status: [200, 400],
-  },
-  'POST /api/daily-words': {
-    summary: "Choose today's words if they are not chosen yet and answer them; safe to repeat",
-    status: [200],
-  },
-  'PUT /api/words/:id/learned': {
-    summary: 'Mark a word learned or not learned',
-    body: ['WordLearned', learnedInput],
-    status: [200, 400, 404],
-  },
-
   'GET /api/data-transfer/export': {
     summary:
-      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates); words and songs are left out',
+      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates)',
     status: [200],
   },
   'GET /api/data-transfer/export/:table': {
@@ -228,17 +192,6 @@ const routes: Record<string, Operation> = {
     summary:
       'Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing',
     body: ['DataExport', importFile],
-    status: [200, 400],
-  },
-  'PUT /api/words/:id/review': {
-    summary:
-      'Record Know, Unsure or Dont know for a word and schedule its next review (1, 3, 7, 14, 30 days)',
-    body: ['WordReview', reviewInput],
-    status: [200, 400, 404],
-  },
-  'GET /api/word-reviews/due': {
-    summary: 'List the words to review on a day (today by default), the longest overdue first',
-    query: dayQuery,
     status: [200, 400],
   },
 };

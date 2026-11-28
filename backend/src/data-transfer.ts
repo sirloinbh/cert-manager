@@ -1,7 +1,6 @@
 import type { PoolClient } from 'pg';
 
 // Personal data backup (#210). Which tables leave the database, in which columns, and how they are written.
-// Words, daily words, songs and lyrics are left out on purpose: the import scripts rebuild them.
 
 /** The format version of the export file. Raise it when a change would make an older file unreadable. */
 export const exportVersion = 1;

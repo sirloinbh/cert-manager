@@ -79,11 +79,6 @@ test('the export has a version, the export time and every included table', async
   assert.ok(queries.every((query) => !/\b(INSERT|UPDATE|DELETE)\b/i.test(query.text)));
 });
 
-test('the export leaves out words, daily words, songs and lyrics', () => {
-  const sql = exportTables.map((table) => table.select).join('\n');
-  assert.doesNotMatch(sql, /\b(words|daily_words|songs|lyric\w*)\b/i);
-});
-
 // withApi parses JSON, so a CSV answer needs its own server.
 async function getText(pool: Pool, path: string) {
   const server = createServer(createApp(pool, { today }));

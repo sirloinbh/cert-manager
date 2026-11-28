@@ -1,5 +1,7 @@
 # Sources of English study material and how to fetch them
 
+> **No longer used.** The song lyrics and vocabulary features were removed in #232 and #233 (epic #231). This file stays as history only.
+
 - Issue: [#31](https://github.com/sirloinbh/cert-manager/issues/31)
 - Surveyed: 2026-10-30 (Asia/Seoul). The numbers below (rate limits, word counts, and so on) are the values confirmed in official documents on that day, and they may change.
 - Feature issues that follow this document: [#35](https://github.com/sirloinbh/cert-manager/issues/35) viewing pop song lyrics, [#36](https://github.com/sirloinbh/cert-manager/issues/36) word list and etymology, [#37](https://github.com/sirloinbh/cert-manager/issues/37) word of the day
