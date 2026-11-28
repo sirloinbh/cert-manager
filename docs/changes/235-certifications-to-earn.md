@@ -18,7 +18,7 @@ No API change.
 
 ## Verification
 
-- `npm run test -w frontend`: see the PR for the final `npm run check` result.
+- `npm run check` (format, lint, contract, typecheck, backend and frontend tests, skills test, build): passed locally on 2026-11-29. DB integration tests skip locally (no PostgreSQL on this Mac) and run in CI.
 
 ## Limits
 
