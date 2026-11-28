@@ -8,6 +8,7 @@ import { importFile } from './data-transfer-file.js';
 import { certificationInput, certificationStatusInput } from './routes/certifications.js';
 import { learnedInput } from './routes/daily-words.js';
 import { attemptInput } from './routes/exam-attempts.js';
+import { searchQuery } from './routes/search.js';
 import { lyricsInput, translationInput } from './routes/songs.js';
 import {
   completionInput as taskCompletionInput,
@@ -162,6 +163,12 @@ const routes: Record<string, Operation> = {
     status: [200, 400, 404],
   },
 
+  'GET /api/search': {
+    summary:
+      'Search certifications, songs and words for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+    query: searchQuery,
+    status: [200, 400],
+  },
   'GET /api/words': { summary: 'List words', status: [200] },
   'GET /api/words/:id': { summary: 'Get one word', status: [200, 400, 404] },
   'GET /api/daily-words': {

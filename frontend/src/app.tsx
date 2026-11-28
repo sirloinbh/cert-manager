@@ -29,6 +29,7 @@ import { type Health, healthText } from './health';
 import { serviceToday } from './lib/format';
 import { createQueryClient } from './lib/query';
 import { PlanProgress, Week, Weeks } from './plan-weeks';
+import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import type { SongPaths } from './song-data';
 import { SongDetail, SongList } from './songs';
@@ -193,6 +194,7 @@ function AppRoutes() {
         <AppShell
           appName="Cert Manager"
           nav={nav}
+          searchContent={searchContent}
           actions={
             <>
               <UserActionAlerts />
