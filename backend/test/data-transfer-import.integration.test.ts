@@ -126,7 +126,7 @@ test(
       const added = restored.data.result as Result;
       assert.deepEqual(
         Object.values(added).map((table) => table.added),
-        [1, 1, 1, 2, 1],
+        [1, 1, 1, 2, 1, 0],
       );
       assert.deepEqual(await content(), before);
 
@@ -142,6 +142,7 @@ test(
           [0, 1],
           [0, 2],
           [0, 1],
+          [0, 0],
         ],
       );
       const now = await content();
