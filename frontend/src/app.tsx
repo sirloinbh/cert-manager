@@ -1,5 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Award, GraduationCap, LayoutDashboard, ListTodo, Settings2 } from 'lucide-react';
+import {
+  Award,
+  GraduationCap,
+  LayoutDashboard,
+  ListTodo,
+  Milestone,
+  Settings2,
+} from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -26,6 +33,7 @@ import { CourseCertificates } from './course-certificates';
 import { DataExport, DataImport } from './data-transfer';
 import { ExpiringCertifications } from './exam-attempts';
 import { type Health, healthText } from './health';
+import { LevelPage } from './level/level-page';
 import { serviceToday } from './lib/format';
 import { createQueryClient } from './lib/query';
 import { PlanProgress, Week, Weeks } from './plan-weeks';
@@ -43,6 +51,7 @@ const pages = {
   certification: '/certifications/:id',
   editCertification: '/certifications/:id/edit',
   courseCertificates: '/course-certificates',
+  level: '/level',
   settings: '/settings',
 } as const;
 
@@ -59,6 +68,7 @@ const nav: NavItem[] = [
   { to: pages.certifications, label: 'Certifications', icon: Award },
   { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
   { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
+  { to: pages.level, label: 'Level', icon: Milestone },
   { to: pages.settings, label: 'Settings', icon: Settings2 },
 ];
 
@@ -224,6 +234,8 @@ function AppRoutes() {
               element={<EditCertification paths={certificationPaths} />}
             />
             <Route path={pages.courseCertificates} element={<CourseCertificates />} />
+            {/* #266 LevelPage renders its own header, like the course certificates page. */}
+            <Route path={pages.level} element={<LevelPage goal="Certifications and English" />} />
             <Route
               path={pages.settings}
               element={

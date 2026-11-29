@@ -44,7 +44,7 @@ test('reports a server error as an alert', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect to the database');
 });
 
-test('the main menu runs Today, the other areas, Dashboard and Settings, with no Week or 12 weeks item', () => {
+test('the main menu runs Today, the other areas, Dashboard, Level and Settings, with no Week or 12 weeks item', () => {
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
@@ -52,7 +52,7 @@ test('the main menu runs Today, the other areas, Dashboard and Settings, with no
     within(menu)
       .getAllByRole('link')
       .map((link) => link.textContent),
-  ).toEqual(['Today', 'Certifications', 'Course certificates', 'Dashboard', 'Settings']);
+  ).toEqual(['Today', 'Certifications', 'Course certificates', 'Dashboard', 'Level', 'Settings']);
 });
 
 test('each page has its own address and is marked in the main menu', async () => {
