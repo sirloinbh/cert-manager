@@ -8,6 +8,8 @@ import { serviceDate } from './standard/http.js';
 type Db = Pick<Pool, 'query'>;
 
 export type EarnedCertification = {
+  /** The certification goal's id: it stays the same when the name or an attempt changes, so a caller can find the row again. */
+  id: number;
   name: string;
   issuer: string;
   category: string;
@@ -31,16 +33,16 @@ export type CourseCertificateSummary = {
  */
 export async function listEarned(db: Db, limit: number, current = serviceDate()) {
   const earned = await db.query<EarnedCertification>(
-    `SELECT name, issuer, category, "passedOn", score, grade, "expiresOn", "daysUntilExpiry" FROM (
+    `SELECT "certificationId" AS id, name, issuer, category, "passedOn", score, grade, "expiresOn", "daysUntilExpiry" FROM (
        SELECT DISTINCT ON (a.certification_id)
-         c.name, c.issuer, c.category, a.exam_date AS "passedOn", a.score, a.grade,
-         a.expires_on AS "expiresOn", a.expires_on - $1::date AS "daysUntilExpiry", a.id
+         c.id AS "certificationId", c.name, c.issuer, c.category, a.exam_date AS "passedOn", a.score, a.grade,
+         a.expires_on AS "expiresOn", a.expires_on - $1::date AS "daysUntilExpiry", a.id AS "attemptId"
        FROM exam_attempts a
        JOIN certifications c ON c.id = a.certification_id
        WHERE a.outcome IN ('passed', 'scored')
        ORDER BY a.certification_id, a.exam_date DESC, a.id DESC
      ) latest
-     ORDER BY "passedOn" DESC, id DESC
+     ORDER BY "passedOn" DESC, "attemptId" DESC
      LIMIT $2`,
     [current, limit],
   );

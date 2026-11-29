@@ -32,6 +32,7 @@ function token(scope: string) {
 // The tools read the service date themselves, like list_certifications.
 const today = serviceDate();
 const earned = {
+  id: 7,
   name: 'Engineer Information Processing',
   issuer: 'HRD Korea',
   category: 'dev',
@@ -95,6 +96,10 @@ test('the portfolio tool returns earned certifications and course certificates i
   );
   assert.equal(read.length, 2);
   assert.match(read[0]!.text, /outcome IN \('passed', 'scored'\)/);
+  // #258: the item id is the goal's id; the attempt id stays only as the tie-break of the order.
+  assert.match(read[0]!.text, /c\.id AS "certificationId"/);
+  assert.match(read[0]!.text, /"certificationId" AS id/);
+  assert.match(read[0]!.text, /ORDER BY "passedOn" DESC, "attemptId" DESC/);
   assert.deepEqual(read[0]!.values, [today, 5]);
   assert.deepEqual(read[1]!.values, [5]);
 });
