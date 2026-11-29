@@ -26,3 +26,7 @@ A link can break; the owner may want the certificate itself on display.
 
 - The S3 adapter needs the `@aws-sdk/client-s3` package, which AGENTS.md says needs the user's reconfirmation. See the PR for its status.
 - Files are not in the data export. Bucket, IAM, env vars and backup: sirloinbh/shared-aws-infrastructure#136.
+
+## Fix after CI
+
+- CI's `knip` step flagged the `maxFileBytes` exports as unused; they are no longer exported.

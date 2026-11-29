@@ -22,7 +22,7 @@ export type CourseCertificateInput = Omit<CourseCertificate, 'id' | 'hours' | 'f
 };
 
 export const fileTypes = ['image/png', 'image/jpeg', 'application/pdf'];
-export const maxFileBytes = 5 * 1024 * 1024;
+const maxFileBytes = 5 * 1024 * 1024;
 
 /** Why a file cannot be attached, or null when it can. The server checks the same rules. */
 export function fileProblem(file: Pick<File, 'type' | 'size'>) {

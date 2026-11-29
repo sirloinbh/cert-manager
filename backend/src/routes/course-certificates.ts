@@ -56,7 +56,7 @@ type Row = {
 };
 
 // #238 The files a certificate can carry, with the first bytes each type starts with.
-export const maxFileBytes = 5 * 1024 * 1024;
+const maxFileBytes = 5 * 1024 * 1024;
 const fileSignatures: Record<string, number[]> = {
   'image/png': [0x89, 0x50, 0x4e, 0x47],
   'image/jpeg': [0xff, 0xd8, 0xff],
