@@ -24,6 +24,9 @@ import {
   type CourseCertificate,
   courseCertificateApi,
   type CourseCertificateInput,
+  fileProblem,
+  fileTypes,
+  fileUrl,
   hoursText,
   newestFirst,
 } from './course-certificate-data';
@@ -34,6 +37,9 @@ import { errorText, useNotice } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { useReloading } from './use-load';
 import { useSectionFocus } from './use-section-focus';
+
+/** What the owner chose for the file: nothing, a new one, or to remove the current one. */
+type FileChange = { upload: File | null; remove: boolean };
 
 type Form = {
   title: string;
@@ -65,22 +71,31 @@ function CertificateForm({
   onSubmit,
 }: {
   record: CourseCertificate | null;
-  onSubmit: (input: CourseCertificateInput) => Promise<unknown>;
+  onSubmit: (input: CourseCertificateInput, file: FileChange) => Promise<unknown>;
 }) {
   const id = useId();
   const notice = useNotice();
   const [form, setForm] = useState<Form>(record ? fromRecord(record) : emptyForm);
   const [pending, setPending] = useState(false);
+  const [file, setFile] = useState<File | null>(null);
+  const [removeFile, setRemoveFile] = useState(false);
   const set = (key: keyof Form) => (value: string) => setForm((c) => ({ ...c, [key]: value }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const problem = file ? fileProblem(file) : null;
+    if (problem) {
+      notice.error(problem);
+      return;
+    }
     setPending(true);
     notice.clear();
-    onSubmit({ ...form, hours: toNumber(form.hours) }).catch((error: unknown) => {
-      notice.error(error, 'Could not save');
-      setPending(false);
-    });
+    onSubmit({ ...form, hours: toNumber(form.hours) }, { upload: file, remove: removeFile }).catch(
+      (error: unknown) => {
+        notice.error(error, 'Could not save');
+        setPending(false);
+      },
+    );
   };
 
   return (
@@ -156,6 +171,26 @@ function CertificateForm({
           onChange={(e) => set('memo')(e.target.value)}
         />
       </div>
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-file`}>Certificate file</Label>
+        <Input
+          id={`${id}-file`}
+          type="file"
+          accept={fileTypes.join(',')}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+        <p className="text-caption text-muted-foreground">PNG, JPEG or PDF, up to 5 MB.</p>
+        {record?.fileType && !file ? (
+          <label className="flex items-center gap-2 text-body-sm">
+            <input
+              type="checkbox"
+              checked={removeFile}
+              onChange={(e) => setRemoveFile(e.target.checked)}
+            />
+            Remove the current file
+          </label>
+        ) : null}
+      </div>
       <Notice notice={notice.notice} />
       <DialogFooter>
         <DialogClose asChild>
@@ -188,13 +223,33 @@ export function CourseCertificates() {
     setEditing({ open: true, record });
   };
 
-  const save = async (record: CourseCertificate | null, input: CourseCertificateInput) => {
+  const save = async (
+    record: CourseCertificate | null,
+    input: CourseCertificateInput,
+    change: FileChange,
+  ) => {
     let saved: CourseCertificate;
     setSaving(true);
     try {
       ({ courseCertificate: saved } = record
         ? await courseCertificateApi.update(record.id, input)
         : await courseCertificateApi.create(input));
+    } catch (error) {
+      setSaving(false);
+      throw error;
+    }
+    // The file is a second request: when it fails the record stays saved and the owner is told what to retry.
+    let fileError: unknown;
+    try {
+      if (change.upload)
+        ({ courseCertificate: saved } = await courseCertificateApi.uploadFile(
+          saved.id,
+          change.upload,
+        ));
+      else if (change.remove && saved.fileType)
+        ({ courseCertificate: saved } = await courseCertificateApi.removeFile(saved.id));
+    } catch (error) {
+      fileError = error;
     } finally {
       setSaving(false);
     }
@@ -205,7 +260,8 @@ export function CourseCertificates() {
         ...list.courseCertificates.filter((item) => item.id !== saved.id),
       ]),
     }));
-    toast.success('Saved the course certificate');
+    if (fileError) toast.error(`Saved, but the file was not changed: ${errorText(fileError)}`);
+    else toast.success('Saved the course certificate');
   };
 
   const remove = async (record: CourseCertificate) => {
@@ -289,6 +345,14 @@ export function CourseCertificates() {
                   />
                 </div>
               </div>
+              {item.fileType?.startsWith('image/') ? (
+                <img
+                  src={fileUrl(item.id)}
+                  alt={`Certificate of ${item.title}`}
+                  loading="lazy"
+                  className="max-h-48 w-full rounded-md border bg-muted object-contain"
+                />
+              ) : null}
               <p className="text-body-sm break-keep text-muted-foreground">
                 {[item.provider, hoursText(item.hours)].filter(Boolean).join(' · ')}
               </p>
@@ -307,6 +371,18 @@ export function CourseCertificates() {
                     className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
                   >
                     View certificate
+                    <ExternalLink className="size-3.5" aria-hidden />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                ) : null}
+                {item.fileType === 'application/pdf' ? (
+                  <a
+                    href={fileUrl(item.id)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
+                  >
+                    View PDF
                     <ExternalLink className="size-3.5" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
@@ -341,7 +417,7 @@ export function CourseCertificates() {
           <CertificateForm
             key={editing.record?.id ?? 'new'}
             record={editing.record}
-            onSubmit={(input) => save(editing.record, input)}
+            onSubmit={(input, change) => save(editing.record, input, change)}
           />
         </DialogContent>
       </Dialog>

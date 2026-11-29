@@ -15,6 +15,7 @@ import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import type { ObjectStorage } from './storage.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -28,6 +29,8 @@ export function createApp(
     auth?: express.RequestHandler;
     // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
     toolsPublicKey?: string;
+    // #238 Where certificate files live. None: uploads and downloads answer 503, everything else works.
+    storage?: ObjectStorage;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -50,7 +53,7 @@ export function createApp(
   app.get('/api/me', meHandler);
   registerCertificationRoutes(app, pool, today);
   registerExamAttemptRoutes(app, pool, today);
-  registerCourseCertificateRoutes(app, pool);
+  registerCourseCertificateRoutes(app, pool, options.storage);
   registerStudyPlanRoutes(app, pool, today);
   registerUserActionRoutes(app, pool, today);
   registerSearchRoutes(app, pool);

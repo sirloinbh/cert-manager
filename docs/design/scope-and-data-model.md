@@ -172,17 +172,20 @@ These are things the app cannot do for the user, such as registration and checki
 
 Certificates earned on the web (Udemy, Coursera and similar). They are not exams, so they live apart from `certifications` and `exam_attempts` and have no goal, status or expiry.
 
-| Column           | Type                       | Meaning and rules                                               |
-| ---------------- | -------------------------- | --------------------------------------------------------------- |
-| `title`          | `text NOT NULL`            | Course or certificate name. 1 to 200 characters                 |
-| `provider`       | `text NOT NULL DEFAULT ''` | Platform or school, up to 200 characters. `''` if not set       |
-| `course_url`     | `text NOT NULL DEFAULT ''` | Course page. `''` if none. Accepts only `http` and `https`      |
-| `credential_url` | `text NOT NULL DEFAULT ''` | Certificate link. `''` if none. Accepts only `http` and `https` |
-| `completed_on`   | `date NOT NULL`            | Completion date                                                 |
-| `hours`          | `integer NULL`             | Whole hours of the course, 1 to 10000. `NULL` if not known      |
-| `memo`           | `text NOT NULL DEFAULT ''` | Notes                                                           |
+| Column           | Type                       | Meaning and rules                                                            |
+| ---------------- | -------------------------- | ---------------------------------------------------------------------------- |
+| `title`          | `text NOT NULL`            | Course or certificate name. 1 to 200 characters                              |
+| `provider`       | `text NOT NULL DEFAULT ''` | Platform or school, up to 200 characters. `''` if not set                    |
+| `course_url`     | `text NOT NULL DEFAULT ''` | Course page. `''` if none. Accepts only `http` and `https`                   |
+| `credential_url` | `text NOT NULL DEFAULT ''` | Certificate link. `''` if none. Accepts only `http` and `https`              |
+| `completed_on`   | `date NOT NULL`            | Completion date                                                              |
+| `hours`          | `integer NULL`             | Whole hours of the course, 1 to 10000. `NULL` if not known                   |
+| `memo`           | `text NOT NULL DEFAULT ''` | Notes                                                                        |
+| `file_key`       | `text NULL`                | Key of the uploaded image or PDF in object storage (#238). `NULL` if none    |
+| `file_type`      | `text NULL`                | `image/png`, `image/jpeg` or `application/pdf`; set together with `file_key` |
 
 - Listed with the newest completion first. They are personal data, so they are not seeded in a migration.
+- A file (PNG, JPEG or PDF, up to 5 MB) is kept in object storage, not in the database, behind the `ObjectStorage` interface (`backend/src/storage.ts`). Uploading again replaces it, and deleting the record deletes the file. Without storage configured, file calls answer 503 and the rest of the page works. The files are not part of the data export; bucket setup and backup are tracked in sirloinbh/shared-aws-infrastructure#136.
 - They are part of the personal data export and restore (`courseCertificates`). A restore skips a row whose title, provider and completion date already exist.
 
 ## 6. English study area (removed)

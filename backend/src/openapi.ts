@@ -149,8 +149,22 @@ const routes: Record<string, Operation> = {
     status: [200, 400, 404],
   },
   'DELETE /api/course-certificates/:id': {
-    summary: 'Delete an online course certificate',
+    summary: 'Delete an online course certificate and its file',
     status: [204, 400, 404],
+  },
+  'PUT /api/course-certificates/:id/file': {
+    summary:
+      'Attach or replace the certificate file: send the raw PNG, JPEG or PDF bytes (up to 5 MB) with its content type',
+    status: [200, 400, 404, 413, 415, 503],
+  },
+  'GET /api/course-certificates/:id/file': {
+    summary: 'Download the certificate file',
+    status: [200, 400, 404, 503],
+    produces: 'application/octet-stream',
+  },
+  'DELETE /api/course-certificates/:id/file': {
+    summary: 'Remove the certificate file; the record stays',
+    status: [200, 400, 404, 503],
   },
 
   'GET /api/user-actions': {
