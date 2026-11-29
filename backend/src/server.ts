@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { createApp } from './app.js';
 import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
+import { storageFromEnv } from './storage-s3.js';
 
 const port = Number(process.env.PORT ?? 3106);
 // #139: fail fast with a clear message instead of a late connection error.
@@ -15,6 +16,8 @@ const auth = sharedAuth();
 const server = createApp(pool, {
   auth,
   toolsPublicKey: process.env.AI_TOOLS_PUBLIC_KEY,
+  // #238 Without FILE_BUCKET the file calls answer 503 and the rest works.
+  storage: storageFromEnv(),
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));
 process.on('SIGTERM', () =>
   server.close(() => {

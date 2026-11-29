@@ -95,3 +95,66 @@ test(
     });
   },
 );
+
+// #238 Requires the same test DB (migration 015 applied).
+test(
+  'a file is attached, replaced, downloaded and removed with its record',
+  { skip: !url },
+  async (t) => {
+    const { createServer } = await import('node:http');
+    const { createApp } = await import('../src/app.js');
+    const { listenLocally } = await import('./helpers.js');
+    const { memoryStorage } = await import('../src/storage.js');
+    const pool = new Pool({ connectionString: url });
+    const mark = '#238 file';
+    t.after(async () => {
+      await pool.query('DELETE FROM course_certificates WHERE title LIKE $1', [`${mark}%`]);
+      await pool.end();
+    });
+    const storage = memoryStorage();
+    const server = createServer(createApp(pool, { storage }));
+    const port = await listenLocally(server);
+    t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+    const base = `http://127.0.0.1:${port}/api/course-certificates`;
+
+    const created = await fetch(base, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ title: `${mark} one`, completedOn: '2027-03-01' }),
+    });
+    const id = ((await created.json()) as { courseCertificate: { id: number } }).courseCertificate
+      .id;
+
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2]);
+    const put = (bytes: Uint8Array, type: string) =>
+      fetch(`${base}/${id}/file`, {
+        method: 'PUT',
+        headers: { 'content-type': type },
+        body: new Uint8Array(bytes),
+      });
+    assert.equal((await put(png, 'image/png')).status, 200);
+    assert.equal(
+      (await put(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), 'application/pdf')).status,
+      200,
+    );
+    assert.equal(storage.keys().length, 1);
+
+    const listed = (await (await fetch(base)).json()) as {
+      courseCertificates: { id: number; fileType: string | null }[];
+    };
+    assert.equal(
+      listed.courseCertificates.find((item) => item.id === id)?.fileType,
+      'application/pdf',
+    );
+    const download = await fetch(`${base}/${id}/file`);
+    assert.equal(download.headers.get('content-type'), 'application/pdf');
+
+    assert.equal((await fetch(`${base}/${id}/file`, { method: 'DELETE' })).status, 200);
+    assert.equal(storage.keys().length, 0);
+    assert.equal((await fetch(`${base}/${id}/file`)).status, 404);
+
+    assert.equal((await put(png, 'image/png')).status, 200);
+    assert.equal((await fetch(`${base}/${id}`, { method: 'DELETE' })).status, 204);
+    assert.equal(storage.keys().length, 0);
+  },
+);

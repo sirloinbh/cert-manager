@@ -40,10 +40,13 @@ export function fakeRoutes(routes: readonly Route[]) {
   const sent: FakeRequest[] = [];
   vi.stubGlobal(
     'fetch',
-    vi.fn((path: string, init: { method?: string; body?: string } = {}) => {
+    vi.fn((path: string, init: { method?: string; body?: unknown } = {}) => {
       const method = init.method ?? 'GET';
+      // A JSON body is parsed for the handler; a file (#238) is not JSON and the handler sees no body.
       const body =
-        init.body === undefined ? undefined : (JSON.parse(init.body) as Record<string, unknown>);
+        typeof init.body === 'string'
+          ? (JSON.parse(init.body) as Record<string, unknown>)
+          : undefined;
       const request: FakeRequest = { method, path, body };
       sent.push(request);
       for (const [routeMethod, routePath, handler] of routes) {

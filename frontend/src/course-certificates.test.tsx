@@ -14,13 +14,19 @@ const record = (fields: Partial<CourseCertificate> & Pick<CourseCertificate, 'id
   completedOn: '2026-01-01',
   hours: null,
   memo: '',
+  fileType: null,
   ...fields,
 });
 
 // An in-memory stand-in for the API. The list is served in the order the test gives it (the server's order).
 function fakeApi(
   initial: CourseCertificate[] = [],
-  options: { deleteFails?: boolean; listFails?: boolean; saveError?: string } = {},
+  options: {
+    deleteFails?: boolean;
+    listFails?: boolean;
+    saveError?: string;
+    fileError?: string;
+  } = {},
 ) {
   let store = [...initial];
   let nextId = Math.max(0, ...store.map((item) => item.id)) + 1;
@@ -52,6 +58,27 @@ function fakeApi(
     ],
     [
       'PUT',
+      /\/api\/course-certificates\/\d+\/file/,
+      ({ path }) => {
+        if (options.fileError) return reply(503, { error: options.fileError });
+        const id = idOf(path.replace('/file', ''));
+        const updated = { ...store.find((item) => item.id === id)!, fileType: 'image/png' };
+        store = store.map((item) => (item.id === id ? updated : item));
+        return reply(200, { courseCertificate: updated });
+      },
+    ],
+    [
+      'DELETE',
+      /\/api\/course-certificates\/\d+\/file/,
+      ({ path }) => {
+        const id = idOf(path.replace('/file', ''));
+        const updated = { ...store.find((item) => item.id === id)!, fileType: null };
+        store = store.map((item) => (item.id === id ? updated : item));
+        return reply(200, { courseCertificate: updated });
+      },
+    ],
+    [
+      'PUT',
       /\/api\/course-certificates\/\d+/,
       ({ path, body }) => {
         const id = idOf(path);
@@ -61,6 +88,7 @@ function fakeApi(
           ...(body as Partial<CourseCertificate>),
           id,
           title: String(body?.title),
+          fileType: store.find((item) => item.id === id)?.fileType ?? null,
         });
         store = store.map((item) => (item.id === id ? updated : item));
         return reply(200, { courseCertificate: updated });
@@ -233,4 +261,97 @@ test('a failed delete keeps the dialog open', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(screen.getByRole('dialog')).toBeInTheDocument());
   expect(screen.getByText('SQL Basics')).toBeInTheDocument();
+});
+
+const picture = (type = 'image/png', size = 10) =>
+  new File([new Uint8Array(size)], 'certificate', { type });
+
+test('an uploaded image shows as a preview and a PDF as a link', async () => {
+  fakeApi([
+    record({ id: 2, title: 'With image', fileType: 'image/jpeg', completedOn: '2026-02-01' }),
+    record({ id: 1, title: 'With pdf', fileType: 'application/pdf' }),
+  ]);
+  open();
+  const image = await screen.findByRole('img', { name: 'Certificate of With image' });
+  expect(image).toHaveAttribute('src', '/api/course-certificates/2/file');
+  const pdf = screen.getByRole('link', { name: /View PDF/ });
+  expect(pdf).toHaveAttribute('href', '/api/course-certificates/1/file');
+  expect(screen.getAllByRole('img')).toHaveLength(1);
+});
+
+test('a file chosen on a new certificate is uploaded after it is saved and shows at once', async () => {
+  const { sent } = fakeApi();
+  open();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Photo cert' } });
+  fireEvent.change(within(dialog).getByLabelText('Completion date'), {
+    target: { value: '2026-10-01' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Certificate file'), {
+    target: { files: [picture()] },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('img', { name: 'Certificate of Photo cert' })).toBeInTheDocument();
+  expect(
+    sent.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.path}`),
+  ).toEqual(['POST /api/course-certificates', 'PUT /api/course-certificates/1/file']);
+});
+
+test('a file of another type or over 5 MB is refused before anything is sent', async () => {
+  const { sent } = fakeApi();
+  open();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Big' } });
+  fireEvent.change(within(dialog).getByLabelText('Completion date'), {
+    target: { value: '2026-10-01' },
+  });
+  const choose = (file: File) =>
+    fireEvent.change(within(dialog).getByLabelText('Certificate file'), {
+      target: { files: [file] },
+    });
+  choose(picture('image/gif'));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'The file must be a PNG, JPEG or PDF',
+  );
+  choose(picture('image/png', 5 * 1024 * 1024 + 1));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('The file must be 5 MB or smaller'),
+  );
+  expect(sent.some((call) => call.method === 'POST')).toBe(false);
+});
+
+test('when the file cannot be stored the record is still saved and the reason is shown', async () => {
+  fakeApi([], { fileError: 'File storage is not set up' });
+  open();
+  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'No bucket' } });
+  fireEvent.change(within(dialog).getByLabelText('Completion date'), {
+    target: { value: '2026-10-01' },
+  });
+  fireEvent.change(within(dialog).getByLabelText('Certificate file'), {
+    target: { files: [picture('application/pdf')] },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('heading', { level: 2, name: 'No bucket' })).toBeInTheDocument();
+  expect(
+    await screen.findByText(/Saved, but the file was not changed: File storage is not set up/),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole('img')).toBeNull();
+});
+
+test('editing can remove the current file', async () => {
+  const { sent } = fakeApi([record({ id: 1, title: 'Has file', fileType: 'image/png' })]);
+  open();
+  expect(await screen.findByRole('img', { name: 'Certificate of Has file' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Has file' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.click(within(dialog).getByRole('checkbox', { name: 'Remove the current file' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(screen.queryByRole('img')).toBeNull());
+  expect(sent.some((call) => call.method === 'DELETE' && call.path.endsWith('/1/file'))).toBe(true);
 });
