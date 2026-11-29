@@ -66,6 +66,8 @@ test('the export has a version, the export time and every included table', async
         'userActions',
         'courseCertificates',
       ]);
+      // The Level section is always there (empty when the Level menu is unused).
+      assert.equal((data.level as { version: number }).version, 1);
       assert.equal(tables.certifications?.length, 1);
       assert.equal((tables.certifications?.[0] as typeof goal).targetExamDate, '2027-04-10');
       assert.match(headers.get('content-disposition') ?? '', /cert-manager-2027-03-08\.json/);

@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 
 import type { ImportFile } from './data-transfer-file.js';
+import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
 // a row whose natural key is already in the database is skipped and never overwritten, and every other
@@ -14,9 +15,13 @@ import type { ImportFile } from './data-transfer-file.js';
 //   studyTasks      stage + title
 //   userActions     title + reminder start date
 //   courseCertificates  title + provider + completion date
+//   level               the whole section, only while the Level menu is empty (one goal per app)
 
 type TableResult = { added: number; skipped: number };
-type ImportResult = Record<keyof ImportFile['tables'], TableResult>;
+type ImportResult = Record<keyof ImportFile['tables'], TableResult> & {
+  /** Only when the file has a Level section: restored into an empty Level menu, or kept the existing plan. */
+  level?: LevelRestoreSummary;
+};
 
 type Ids = Map<number, number>;
 
@@ -35,7 +40,7 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
     courseCertificates: { added: 0, skipped: 0 },
   };
   // Records one row: existing means skipped, otherwise added.
-  const count = (name: keyof ImportResult, existed: boolean) => {
+  const count = (name: keyof ImportFile['tables'], existed: boolean) => {
     result[name][existed ? 'skipped' : 'added'] += 1;
   };
 
@@ -229,6 +234,9 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
     }
     count('courseCertificates', existing !== undefined);
   }
+
+  // Merge keeps what exists: the Level section is restored only while the Level menu is empty.
+  if (file.level) result.level = await restoreLevel(client, file.level, 'merge');
 
   return result;
 }

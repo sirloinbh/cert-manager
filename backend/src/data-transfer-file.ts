@@ -6,6 +6,7 @@ import { courseCertificateInput } from './routes/course-certificates.js';
 import { attemptInput } from './routes/exam-attempts.js';
 import { stageInput, taskInput } from './routes/study-plans.js';
 import { actionInput } from './routes/user-actions.js';
+import { levelBackup } from './standard/level.js';
 
 // The export file as the import reads it (#211). Every row is checked with the same rules as the matching
 // API input, so a file can never hold a row the app itself would refuse. The checks run before the database
@@ -45,6 +46,8 @@ export const importFile = z
         error: `This file has an unsupported version; this app reads version ${exportVersion}`,
       }),
       exportedAt: stamp('Export time'),
+      // The Level menu data; a file without it leaves the Level menu unchanged.
+      level: levelBackup.optional(),
       tables: z.object(
         {
           certifications: z.array(certification, { error: 'Certifications must be a list' }),

@@ -18,7 +18,9 @@ export const exportCsvPath = (table: string) => `${exportJsonPath}/${table}`;
 const importPath = '/api/data-transfer/import';
 
 type TableResult = { added: number; skipped: number };
-export type ImportResult = Record<(typeof exportTables)[number]['name'], TableResult>;
+export type ImportResult = Record<(typeof exportTables)[number]['name'], TableResult> & {
+  level?: { restored: boolean; deleted: number; added: Record<string, number> };
+};
 
 export const importApi = {
   merge: (file: unknown) =>
@@ -37,8 +39,10 @@ export function rowCount(file: unknown): number {
 
 /** "Added 3, skipped 2 that already existed." */
 export function importSummary(result: ImportResult): string {
-  const all = Object.values(result);
+  const all = exportTables.map((table) => result[table.name]).filter(Boolean);
   const added = all.reduce((sum, table) => sum + table.added, 0);
   const skipped = all.reduce((sum, table) => sum + table.skipped, 0);
-  return `Added ${added} ${added === 1 ? 'row' : 'rows'}, skipped ${skipped} that already existed.`;
+  const text = `Added ${added} ${added === 1 ? 'row' : 'rows'}, skipped ${skipped} that already existed.`;
+  if (!result.level) return text;
+  return `${text} Level plan and results: ${result.level.restored ? 'restored' : 'kept the existing plan'}.`;
 }
