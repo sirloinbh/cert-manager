@@ -62,6 +62,22 @@ describe('import', () => {
     expect(sent[0].body).toEqual(backup);
   });
 
+  test('says what happened to the Level plan and results', async () => {
+    const level = { restored: false, deleted: 0, added: {} };
+    fakeRoutes([
+      ['POST', '/api/data-transfer/import', () => reply(200, { result: { ...result, level } })],
+    ]);
+    render(<DataImport />);
+    pick(JSON.stringify(backup));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    expect(
+      await screen.findByText(
+        'Added 2 rows, skipped 1 that already existed. Level plan and results: kept the existing plan.',
+      ),
+    ).toBeTruthy();
+  });
+
   test('cancelling sends nothing', async () => {
     const { sent } = fakeRoutes([]);
     render(<DataImport />);

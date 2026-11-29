@@ -17,11 +17,13 @@ function fakePool(options: { fail?: string } = {}) {
       queries.push({ text, values });
       if (options.fail && text.includes(options.fail)) throw new Error('boom');
       return {
-        rows: /^\s*(SELECT id|INSERT)/.test(text)
-          ? text.includes('INSERT')
-            ? [{ id: nextId++ }]
-            : []
-          : [],
+        rows: /SELECT count\(\*\)/.test(text)
+          ? [{ n: 0 }] // the Level tables are empty
+          : /^\s*(SELECT id|INSERT)/.test(text)
+            ? text.includes('INSERT')
+              ? [{ id: nextId++ }]
+              : []
+            : [],
       };
     },
     release: () => undefined,
@@ -232,4 +234,50 @@ test('a course certificate is added when its title, provider and date are new', 
     assert.deepEqual(result.courseCertificates, { added: 1, skipped: 0 });
   });
   assert.ok(queries.some((query) => /INSERT INTO course_certificates/.test(query.text)));
+});
+
+const emptyLevel = {
+  version: 1,
+  tables: Object.fromEntries(
+    [
+      'goal_settings',
+      'goal_metrics',
+      'level_plans',
+      'level_results',
+      'plan_revisions',
+      'sub_goals',
+      'goal_links',
+    ].map((name) => [name, []]),
+  ),
+};
+
+test('a broken Level section is refused before any connection is taken', async () => {
+  await refused(file({}, { level: { version: 9, tables: {} } }), /version is not supported/);
+  await refused(file({}, { level: { version: 1, tables: { goal_settings: 'x' } } }), /Level/);
+});
+
+test('a file without a Level section runs no Level query and answers no Level result', async () => {
+  const { pool, queries } = fakePool();
+  await withApi(pool, async (call) => {
+    const { status, data } = await call(path, { method: 'POST', body: file() });
+    assert.equal(status, 200, JSON.stringify(data));
+    assert.equal((data.result as Record<string, unknown>).level, undefined);
+  });
+  assert.ok(queries.every((query) => !/goal_settings|level_plans/.test(query.text)));
+});
+
+test('a Level section is restored in the same transaction, in merge mode', async () => {
+  const { pool, queries } = fakePool();
+  await withApi(pool, async (call) => {
+    const { status, data } = await call(path, {
+      method: 'POST',
+      body: file({}, { level: emptyLevel }),
+    });
+    assert.equal(status, 200, JSON.stringify(data));
+    assert.equal((data.result as { level: { restored: boolean } }).level.restored, true);
+  });
+  const texts = queries.map((query) => query.text);
+  const lock = texts.findIndex((text) => /LOCK TABLE goal_settings/.test(text));
+  assert.ok(lock > texts.indexOf('BEGIN'));
+  assert.ok(lock < texts.indexOf('COMMIT'));
 });

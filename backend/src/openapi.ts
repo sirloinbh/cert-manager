@@ -193,7 +193,7 @@ const routes: Record<string, Operation> = {
   },
   'GET /api/data-transfer/export': {
     summary:
-      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates)',
+      'Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates, and the Level menu data as a `level` section)',
     status: [200],
   },
   'GET /api/data-transfer/export/:table': {
@@ -205,7 +205,7 @@ const routes: Record<string, Operation> = {
   },
   'POST /api/data-transfer/import': {
     summary:
-      'Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing',
+      'Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing. The optional `level` section is restored only into an empty Level menu; otherwise the existing plan is kept (result.level.restored is false)',
     body: ['DataExport', importFile],
     status: [200, 400],
   },

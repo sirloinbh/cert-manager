@@ -2000,7 +2000,7 @@
     },
     "/api/data-transfer/export": {
       "get": {
-        "summary": "Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates)",
+        "summary": "Download all personal data as one JSON file (version, export time, and the certifications, exam attempts, study stages, study tasks, custom tasks and course certificates, and the Level menu data as a `level` section)",
         "responses": {
           "200": {
             "description": "Success"
@@ -2887,7 +2887,7 @@
     },
     "/api/data-transfer/import": {
       "post": {
-        "summary": "Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing",
+        "summary": "Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing. The optional `level` section is restored only into an empty Level menu; otherwise the existing plan is kept (result.level.restored is false)",
         "requestBody": {
           "required": true,
           "content": {
@@ -3992,6 +3992,110 @@
             "type": "string",
             "format": "date-time",
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          },
+          "level": {
+            "type": "object",
+            "properties": {
+              "version": {
+                "type": "number",
+                "const": 1
+              },
+              "tables": {
+                "type": "object",
+                "properties": {
+                  "goal_settings": {
+                    "maxItems": 1,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "goal_metrics": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "level_plans": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "level_results": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "plan_revisions": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "sub_goals": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  },
+                  "goal_links": {
+                    "maxItems": 100000,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    }
+                  }
+                },
+                "required": [
+                  "goal_settings",
+                  "goal_metrics",
+                  "level_plans",
+                  "level_results",
+                  "plan_revisions",
+                  "sub_goals",
+                  "goal_links"
+                ]
+              }
+            },
+            "required": [
+              "version",
+              "tables"
+            ]
           },
           "tables": {
             "type": "object",

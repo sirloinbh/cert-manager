@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 
+import { exportLevel, type LevelBackup } from './standard/level.js';
+
 // Personal data backup (#210). Which tables leave the database, in which columns, and how they are written.
 
 /** The format version of the export file. Raise it when a change would make an older file unreadable. */
@@ -128,6 +130,8 @@ export type ExportFile = {
   version: number;
   exportedAt: string;
   tables: ExportTables;
+  /** The Level menu data (plan, results, revisions). Files made before the Level menu have no such section. */
+  level?: LevelBackup;
 };
 
 /**
@@ -141,7 +145,8 @@ export async function readExport(client: PoolClient, now: Date): Promise<ExportF
     for (const table of exportTables) {
       tables[table.name] = (await client.query<Record<string, unknown>>(table.select)).rows;
     }
-    return { version: exportVersion, exportedAt: now.toISOString(), tables };
+    const level = await exportLevel(client);
+    return { version: exportVersion, exportedAt: now.toISOString(), tables, level };
   } finally {
     await client.query('ROLLBACK');
   }
