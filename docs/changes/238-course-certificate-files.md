@@ -22,9 +22,18 @@ A link can break; the owner may want the certificate itself on display.
 
 - `npm run check` (format, lint, contract, typecheck, tests, skills test, build): passed locally on 2026-11-29. DB integration tests (including the new file test and migration 015) skip locally (no PostgreSQL on this Mac) and run in CI.
 
+## S3 adapter (added after the user approved the package)
+
+- `npm install -w backend --ignore-scripts @aws-sdk/client-s3@3.1178.0` (approved by the user, relayed by the coordinator and confirmed in the terminal). `backend/package.json` and `package-lock.json` changed; npm also sorted the dependency keys.
+- `backend/src/storage-s3.ts`: S3 storage (private bucket, AES256), made from `FILE_BUCKET`; region and credentials from the standard AWS variables. `backend/src/server.ts` wires it; without `FILE_BUCKET` the file calls answer 503. `.env.example` and `compose.yaml` pass the four variables through.
+- `backend/test/storage-s3.test.ts`: the env switch (no AWS call).
+
+## User steps after merge
+
+- Bucket, IAM user and key, server env values and the backup decision: sirloinbh/shared-aws-infrastructure#136. Until then the app answers 503 on file calls and everything else works.
+
 ## Limits
 
-- The S3 adapter needs the `@aws-sdk/client-s3` package, which AGENTS.md says needs the user's reconfirmation. See the PR for its status.
 - Files are not in the data export. Bucket, IAM, env vars and backup: sirloinbh/shared-aws-infrastructure#136.
 
 ## Fix after CI
