@@ -16,6 +16,7 @@ import {
   taskInput,
 } from './routes/study-plans.js';
 import { actionInput, completionInput as actionCompletionInput } from './routes/user-actions.js';
+import { levelOperations } from './standard/level.js';
 import { buildOpenApi, type Operation } from './standard/openapi.js';
 
 // Every registered route must appear here exactly once (checked when building).
@@ -208,6 +209,8 @@ const routes: Record<string, Operation> = {
     body: ['DataExport', importFile],
     status: [200, 400],
   },
+  // #266: the Level menu routes come with the central module (project-standards#1268).
+  ...levelOperations,
 };
 
 // #143: the shared sign-in can answer 503 (unavailable or not configured) on every guarded route; the builder adds 401.
