@@ -1,5 +1,5 @@
 {
-  "centralSha": "f218093dd067d29029bd36d278d53506da1b5c28",
+  "centralSha": "7322543b128d9b2be6d2cfcede0ce3a42b380869",
   "profile": "app",
   "project": "cert-manager",
   "files": {
@@ -1303,7 +1303,7 @@
     },
     "frontend/src/lib/apps.ts": {
       "mode": "full",
-      "sha256": "80ee5d9d8740399f8820a67e4d861547997ad9070541388d400a8d4124e088a2",
+      "sha256": "057fd3587c353761d55d3115ec1ca9bcf1f5e028b0802deeed4d8666c12ef37b",
       "source": "design-system/delivery/ui/frontend/src/lib/apps.ts.tmpl"
     },
     "frontend/src/lib/auth-config.ts": {
