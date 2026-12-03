@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
@@ -10,6 +9,7 @@ import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { formatDate } from './lib/format';
 import { plural } from './lib/format';
+import { ConfirmIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { studyPlanApi } from './study-plan-data';
 import { useLoad } from './use-load';
@@ -114,7 +114,7 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
                   {dayTasks.map((task) => (
                     <p key={task.id} className="flex items-center gap-2 text-body-sm break-keep">
                       {task.completedAt === null ? null : (
-                        <Check className="size-4 shrink-0" aria-label="Done" />
+                        <ConfirmIcon className="size-4 shrink-0" aria-label="Done" />
                       )}
                       <Link to={paths.detail(task.certificationId)} className={linkClass}>
                         {task.title}

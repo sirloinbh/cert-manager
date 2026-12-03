@@ -1,4 +1,4 @@
-import { ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ListChecks } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useEffect, useId, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -31,6 +31,7 @@ import { Spinner } from './components/ui/spinner';
 import { RequestError } from './lib/api';
 import { formatDate } from './lib/format';
 import { plural } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
 import { cn } from './lib/utils';
 import {
@@ -292,7 +293,7 @@ export function StudyPlan({
   const { target } = editing;
   const addStage = (
     <Button variant="outline" onClick={(event) => open(event, { kind: 'stage', stage: null })}>
-      <Plus aria-hidden />
+      <AddIcon aria-hidden />
       Add stage
     </Button>
   );
@@ -353,7 +354,7 @@ export function StudyPlan({
                     aria-label={`Edit stage ${stage.title}`}
                     onClick={(event) => open(event, { kind: 'stage', stage })}
                   >
-                    <Pencil aria-hidden />
+                    <EditIcon aria-hidden />
                   </Button>
                   <ConfirmDialog
                     title="Delete this stage?"
@@ -376,7 +377,7 @@ export function StudyPlan({
                         className="text-destructive"
                         aria-label={`Delete stage ${stage.title}`}
                       >
-                        <Trash2 aria-hidden />
+                        <DeleteIcon aria-hidden />
                       </Button>
                     }
                   />
@@ -410,7 +411,7 @@ export function StudyPlan({
                 aria-label={`Add a task to ${stage.title}`}
                 onClick={(event) => open(event, { kind: 'task', stage, task: null })}
               >
-                <Plus aria-hidden />
+                <AddIcon aria-hidden />
                 Add task
               </Button>
             </li>
@@ -486,7 +487,7 @@ function TaskRow({
           aria-disabled={busy || undefined}
           onCheckedChange={(next) => onCheck(next === true)}
         />
-        <div className="flex min-w-0 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-col gap-1">
           <Label
             htmlFor={id}
             className={cn(
@@ -511,7 +512,7 @@ function TaskRow({
       </div>
       <div className="flex shrink-0 gap-1">
         <Button variant="ghost" size="icon" aria-label={`Edit ${task.title}`} onClick={onEdit}>
-          <Pencil aria-hidden />
+          <EditIcon aria-hidden />
         </Button>
         <ConfirmDialog
           title="Delete this task?"
@@ -528,7 +529,7 @@ function TaskRow({
               className="text-destructive"
               aria-label={`Delete ${task.title}`}
             >
-              <Trash2 aria-hidden />
+              <DeleteIcon aria-hidden />
             </Button>
           }
         />
