@@ -62,6 +62,7 @@ test(
               (t) => [t.name, t.annotations.readOnlyHint],
             ),
             [
+              ['today_summary', true],
               ['list_certifications', true],
               ['list_earned_certifications', true],
             ],
