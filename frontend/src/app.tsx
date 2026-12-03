@@ -1,12 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import {
-  Award,
-  GraduationCap,
-  LayoutDashboard,
-  ListTodo,
-  Milestone,
-  Settings2,
-} from 'lucide-react';
+import { Award, GraduationCap, ListTodo, Milestone } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -35,6 +28,7 @@ import { ExpiringCertifications } from './exam-attempts';
 import { type Health, healthText } from './health';
 import { LevelPage } from './level/level-page';
 import { serviceToday } from './lib/format';
+import { DashboardIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
 import { PlanProgress, Week, Weeks } from './plan-weeks';
 import { searchContent } from './search-content';
@@ -67,9 +61,9 @@ const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: ListTodo },
   { to: pages.certifications, label: 'Certifications', icon: Award },
   { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
-  { to: pages.dashboard, label: 'Dashboard', icon: LayoutDashboard },
+  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
   { to: pages.level, label: 'Level', icon: Milestone },
-  { to: pages.settings, label: 'Settings', icon: Settings2 },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
 ];
 
 const dashboardViews = [

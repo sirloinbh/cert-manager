@@ -1,4 +1,4 @@
-import { Award, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Award } from 'lucide-react';
 import { type FormEvent, type ReactNode, useId, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
@@ -30,17 +30,20 @@ import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
+import { Textarea } from './components/ui/textarea';
 import { ExamAttempts } from './exam-attempts';
-import { controlClass, toNumber } from './form-fields';
+import { toNumber } from './form-fields';
 import { gradeLabel, type GradeScale } from './grade-scale-data';
 import { RequestError } from './lib/api';
 import { formatDate, plural } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { StudyPaceMessage } from './study-pace';
@@ -133,7 +136,7 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
   const addButton = (
     <Button asChild>
       <Link to={paths.create}>
-        <Plus aria-hidden />
+        <AddIcon aria-hidden />
         Add goal
       </Link>
     </Button>
@@ -378,7 +381,7 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
           <>
             <Button asChild variant="outline">
               <Link to={paths.edit(item.id)}>
-                <Pencil aria-hidden />
+                <EditIcon aria-hidden />
                 Edit
               </Link>
             </Button>
@@ -392,7 +395,7 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
               onConfirm={remove}
               trigger={
                 <Button variant="outline" className="text-destructive">
-                  <Trash2 aria-hidden />
+                  <DeleteIcon aria-hidden />
                   Delete
                 </Button>
               }
@@ -579,9 +582,8 @@ function FormFields({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-category`}>Category</Label>
-          <select
+          <NativeSelect
             id={`${id}-category`}
-            className={cn(controlClass, 'h-9')}
             value={form.category}
             onChange={(e) => set('category')(e.target.value as FormState['category'])}
           >
@@ -590,13 +592,12 @@ function FormFields({
                 {categoryLabels[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-status`}>Status</Label>
-          <select
+          <NativeSelect
             id={`${id}-status`}
-            className={cn(controlClass, 'h-9')}
             value={form.status}
             onChange={(e) => set('status')(e.target.value as FormState['status'])}
           >
@@ -605,7 +606,7 @@ function FormFields({
                 {statusLabels[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -644,9 +645,8 @@ function FormFields({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-scale`}>Grade scale</Label>
-          <select
+          <NativeSelect
             id={`${id}-scale`}
-            className={cn(controlClass, 'h-9')}
             // Until the list arrives the saved choice stays as it is, so saving cannot change it.
             disabled={scales.length === 0}
             aria-describedby={`${id}-scale-hint`}
@@ -664,7 +664,7 @@ function FormFields({
             {scales.length === 0 && form.gradeScale !== 'none' ? (
               <option value={form.gradeScale}>Saved grade scale</option>
             ) : null}
-          </select>
+          </NativeSelect>
           <p id={`${id}-scale-hint`} className="text-caption break-keep text-muted-foreground">
             {failed
               ? 'Could not load the grade list, so you cannot choose one now. The value already chosen is saved as it is.'
@@ -679,9 +679,8 @@ function FormFields({
         {scale ? (
           <div className="flex flex-col gap-2">
             <Label htmlFor={`${id}-target-grade`}>Target grade</Label>
-            <select
+            <NativeSelect
               id={`${id}-target-grade`}
-              className={cn(controlClass, 'h-9')}
               value={form.targetGrade}
               onChange={(e) => set('targetGrade')(e.target.value)}
             >
@@ -691,7 +690,7 @@ function FormFields({
                   {level.label}
                 </option>
               ))}
-            </select>
+            </NativeSelect>
           </div>
         ) : null}
       </div>
@@ -708,9 +707,8 @@ function FormFields({
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-validity`}>Validity</Label>
-          <select
+          <NativeSelect
             id={`${id}-validity`}
-            className={cn(controlClass, 'h-9')}
             value={form.validityKind}
             onChange={(e) => set('validityKind')(e.target.value as FormState['validityKind'])}
           >
@@ -719,7 +717,7 @@ function FormFields({
                 {validityLabels[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
         {form.validityKind === 'months' ? (
           <div className="flex flex-col gap-2">
@@ -738,10 +736,10 @@ function FormFields({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-memo`}>Memo</Label>
-        <textarea
+        <Textarea
           id={`${id}-memo`}
           rows={4}
-          className={cn(controlClass, 'min-h-24 py-2')}
+          className="min-h-24"
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
         />

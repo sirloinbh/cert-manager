@@ -1,4 +1,4 @@
-import { ExternalLink, GraduationCap, Pencil, Plus, Trash2 } from 'lucide-react';
+import { GraduationCap } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useId, useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -20,6 +20,7 @@ import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
+import { Textarea } from './components/ui/textarea';
 import {
   type CourseCertificate,
   courseCertificateApi,
@@ -30,11 +31,11 @@ import {
   hoursText,
   newestFirst,
 } from './course-certificate-data';
-import { controlClass, toNumber } from './form-fields';
+import { toNumber } from './form-fields';
 import { RequestError } from './lib/api';
 import { formatDate } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
-import { cn } from './lib/utils';
 import { useReloading } from './use-load';
 import { useSectionFocus } from './use-section-focus';
 
@@ -163,10 +164,10 @@ function CertificateForm({
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-memo`}>Memo</Label>
-        <textarea
+        <Textarea
           id={`${id}-memo`}
           rows={3}
-          className={cn(controlClass, 'min-h-20 py-2')}
+          className="min-h-20"
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
         />
@@ -284,7 +285,7 @@ export function CourseCertificates() {
   const items = data?.courseCertificates ?? [];
   const addButton = (
     <Button onClick={(event) => openForm(event, null)}>
-      <Plus aria-hidden />
+      <AddIcon aria-hidden />
       Add certificate
     </Button>
   );
@@ -326,7 +327,7 @@ export function CourseCertificates() {
                     aria-label={`Edit ${item.title}`}
                     onClick={(event) => openForm(event, item)}
                   >
-                    <Pencil aria-hidden />
+                    <EditIcon aria-hidden />
                   </Button>
                   <ConfirmDialog
                     title="Delete this course certificate?"
@@ -339,7 +340,7 @@ export function CourseCertificates() {
                         className="text-destructive"
                         aria-label={`Delete ${item.title}`}
                       >
-                        <Trash2 aria-hidden />
+                        <DeleteIcon aria-hidden />
                       </Button>
                     }
                   />
@@ -371,7 +372,7 @@ export function CourseCertificates() {
                     className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
                   >
                     View certificate
-                    <ExternalLink className="size-3.5" aria-hidden />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ) : null}
@@ -383,7 +384,7 @@ export function CourseCertificates() {
                     className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"
                   >
                     View PDF
-                    <ExternalLink className="size-3.5" aria-hidden />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ) : null}
@@ -395,7 +396,7 @@ export function CourseCertificates() {
                     className="inline-flex items-center gap-1 text-muted-foreground underline-offset-4 hover:underline"
                   >
                     Course page
-                    <ExternalLink className="size-3.5" aria-hidden />
+                    <ExternalLinkIcon className="size-3.5" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ) : null}

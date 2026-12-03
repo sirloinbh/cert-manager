@@ -1,4 +1,4 @@
-import { ClipboardList, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ClipboardCheck } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
@@ -23,10 +23,12 @@ import {
 import { EmptyState } from './components/ui/empty-state';
 import { Input } from './components/ui/input';
 import { Label } from './components/ui/label';
+import { NativeSelect } from './components/ui/native-select';
 import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
+import { Textarea } from './components/ui/textarea';
 import {
   addMonths,
   currentAttempt,
@@ -43,13 +45,13 @@ import {
   outcomes,
   reachedTarget,
 } from './exam-attempt-data';
-import { controlClass, toNumber } from './form-fields';
+import { toNumber } from './form-fields';
 import { gradeLabel, type GradeScale, gradesForScore } from './grade-scale-data';
 import { GradeLadder } from './grade-scales';
 import { RequestError } from './lib/api';
 import { formatDate } from './lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
-import { cn } from './lib/utils';
 import { useLoad, useReloading } from './use-load';
 import { useSectionFocus } from './use-section-focus';
 
@@ -182,9 +184,8 @@ function AttemptForm({
         </div>
         <div className="flex flex-col gap-2">
           <Label htmlFor={`${id}-outcome`}>Outcome</Label>
-          <select
+          <NativeSelect
             id={`${id}-outcome`}
-            className={cn(controlClass, 'h-9')}
             value={form.outcome}
             onChange={(e) => set('outcome')(e.target.value as Outcome)}
           >
@@ -193,7 +194,7 @@ function AttemptForm({
                 {outcomeLabels[value]}
               </option>
             ))}
-          </select>
+          </NativeSelect>
         </div>
       </div>
       {showResult ? (
@@ -219,9 +220,8 @@ function AttemptForm({
             <Label htmlFor={`${id}-grade`}>Grade</Label>
             {gradeScale ? (
               <>
-                <select
+                <NativeSelect
                   id={`${id}-grade`}
-                  className={cn(controlClass, 'h-9')}
                   value={grade}
                   onChange={(e) => {
                     setGradeEdited(true);
@@ -239,7 +239,7 @@ function AttemptForm({
                   {grade && !gradeScale.levels.some((level) => level.value === grade) ? (
                     <option value={grade}>{grade}</option>
                   ) : null}
-                </select>
+                </NativeSelect>
                 <p
                   id={`${id}-grade-hint`}
                   // The grade changes with the score, so the reason is announced too.
@@ -303,10 +303,10 @@ function AttemptForm({
       ) : null}
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-memo`}>Memo</Label>
-        <textarea
+        <Textarea
           id={`${id}-memo`}
           rows={3}
-          className={cn(controlClass, 'min-h-20 py-2')}
+          className="min-h-20"
           value={form.memo}
           onChange={(e) => set('memo')(e.target.value)}
         />
@@ -397,7 +397,7 @@ export function ExamAttempts({
 
   const addButton = (
     <Button variant="outline" onClick={(event) => openForm(event, null)}>
-      <Plus aria-hidden />
+      <AddIcon aria-hidden />
       Add attempt
     </Button>
   );
@@ -428,7 +428,7 @@ export function ExamAttempts({
       {data && attempts.length === 0 ? (
         <EmptyState
           className="break-keep"
-          icon={<ClipboardList />}
+          icon={<ClipboardCheck />}
           title="No exam attempts yet"
           description="After you take an exam, record the score and result. For certifications with a validity period, the expiry date is tracked too."
           action={addButton}
@@ -460,7 +460,7 @@ export function ExamAttempts({
                       aria-label={`Edit attempt on ${formatDate(attempt.examDate)}`}
                       onClick={(event) => openForm(event, attempt)}
                     >
-                      <Pencil aria-hidden />
+                      <EditIcon aria-hidden />
                     </Button>
                     <ConfirmDialog
                       title="Delete this attempt?"
@@ -473,7 +473,7 @@ export function ExamAttempts({
                           className="text-destructive"
                           aria-label={`Delete attempt on ${formatDate(attempt.examDate)}`}
                         >
-                          <Trash2 aria-hidden />
+                          <DeleteIcon aria-hidden />
                         </Button>
                       }
                     />

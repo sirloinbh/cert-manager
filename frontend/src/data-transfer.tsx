@@ -1,4 +1,3 @@
-import { Download, Upload } from 'lucide-react';
 import { type ChangeEvent, useRef, useState } from 'react';
 
 import { Button } from './components/ui/button';
@@ -13,6 +12,7 @@ import {
   importSummary,
   rowCount,
 } from './data-transfer-data';
+import { DownloadIcon, UploadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
 
 // The backup card on the Settings page (#210). Each button is a link to the API: the server answers with a
@@ -27,7 +27,7 @@ export function DataExport() {
         <div className="flex flex-col gap-2">
           <Button asChild className="self-start">
             <a href={exportJsonPath} download>
-              <Download aria-hidden="true" />
+              <DownloadIcon aria-hidden="true" />
               Export data (JSON)
             </a>
           </Button>
@@ -102,7 +102,7 @@ export function DataImport() {
           onChange={(event) => void choose(event)}
         />
         <Button variant="outline" className="self-start" onClick={() => input.current?.click()}>
-          <Upload aria-hidden="true" />
+          <UploadIcon aria-hidden="true" />
           Choose a file to import
         </Button>
         <Notice notice={notice} />

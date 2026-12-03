@@ -1,7 +1,8 @@
-import { Bell, Check, ExternalLink } from 'lucide-react';
+import { Bell } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { deadlineCountdown } from './certification-data';
+import { Badge } from './components/ui/badge';
 import { Button } from './components/ui/button';
 import { Notice } from './components/ui/notice';
 import {
@@ -16,6 +17,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { formatDate } from './lib/format';
 import { plural } from './lib/format';
+import { ConfirmIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { useReloading } from './use-load';
@@ -65,7 +67,7 @@ function ActionItem({
           aria-label={`Complete '${action.title}'`}
           onClick={pending ? undefined : onComplete}
         >
-          <Check aria-hidden />
+          <ConfirmIcon aria-hidden />
           Done
         </Button>
         {action.linkUrl ? (
@@ -77,7 +79,7 @@ function ActionItem({
               aria-label={`Open the link for '${action.title}' (new tab)`}
             >
               Open link
-              <ExternalLink aria-hidden />
+              <ExternalLinkIcon aria-hidden />
             </a>
           </Button>
         ) : null}
@@ -168,12 +170,13 @@ export function UserActionAlerts() {
         >
           <Bell aria-hidden />
           {failed || count > 0 ? (
-            <span
+            <Badge
               aria-hidden
-              className="absolute -top-0.5 -right-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 text-xs leading-none font-semibold text-white"
+              variant="destructive"
+              className="absolute -top-1 -right-1 h-5 min-w-5 rounded-full px-1 leading-none font-semibold"
             >
               {failed ? '!' : alertCount(count)}
-            </span>
+            </Badge>
           ) : null}
         </Button>
       </SheetTrigger>
