@@ -1,47 +1,58 @@
-# Certification manager
+# Cert Manager
 
-A personal service that manages certification information, exam dates, and study records, and also records and reviews English study separately from the certifications. There is one user (the owner), and it runs locally without a login.
+A personal service for managing certifications, exam dates and study records. There is one user (me); sign-in is the shared owner-only sign-in.
 
-## Development standards
+## What and why
 
-Node.js **24.21.0**, npm **11.19.0**. Install with `npm ci --ignore-scripts` (after the user confirms), format with `npm run format`, and run the full check with `npm run check`. Follow the [development environment setup doc](docs/project-setup.md) and [AGENTS.md](AGENTS.md) for the full standards.
+Certifications are scattered over exam sites, e-mails and notes: which goal I am working on, when the next exam is, what a score means on that exam's grade scale, and when a certificate expires. Cert Manager keeps one record of the goals, the exam attempts, the study plans and the expiry dates, and shows what to look at today. The app does not judge a result; I enter it and the app compares it with the target.
 
-Changes go in this order: **GitHub issue → branch with the issue number → implementation, tests, and docs record → `npm run check` → PR → automatic code review (up to 2 rounds; follow-up commits, and a new issue for big changes) → required CI passes → the agent merges with a merge commit**.
+## Screenshots
+
+Screenshots arrive with the screenshot work in [project-standards#1304](https://github.com/sirloinbh/project-standards/issues/1304).
+
+## Demo
+
+The app runs at `cert-manager.<root domain>` behind the shared owner-only sign-in, so there is no public demo. To try it, follow [Run](#run).
+
+## Features
+
+- **Certifications:** goals with a status, a target exam date and a target score or grade, using the grade scale of each exam.
+- **Exam attempts and acquisitions:** results, scores and expiry dates, with "expiring soon" shown 90 days before a certificate expires. The app asks before it marks a goal as passed.
+- **Study plans:** stages and tasks per certification, a weekly view and a 12-week view, and the study pace.
+- **Course certificates:** completion certificates with their original files.
+- **Today and alerts:** what to do today, and things to do outside the app with a reminder date and a link.
+- **Dashboard and level:** a summary of the nearest exams and tasks, and a goal level page with sub-goals.
+- **Search and backup:** search across the records, and a JSON download and restore of all data.
+- **Read tools for shared-ai:** the certifications and today's summary can be asked about through the shared AI service.
+
+## Architecture
+
+```text
+browser (React + Vite + TypeScript)
+   |  /api (JSON)
+Express + Zod  --  pg  -->  PostgreSQL 17
+   |                         (migrations in database/migrations)
+   +--> shared-auth (owner-only sign-in)
+   +--> S3 (course certificate files)
+   +--> shared-ai (read tools)
+```
+
+- `frontend/`: React 19, Vite and Tailwind, with the shared design system.
+- `backend/`: Express 5 with Zod validation and plain SQL through `pg`.
+- `database/`: forward-only SQL migrations.
+- Authentication comes from [shared-auth](https://github.com/sirloinbh/shared-auth); the read tools go through [shared-ai](https://github.com/sirloinbh/shared-ai).
+
+## Technical highlights
+
+- **One sign-in for every API path.** Every `/api` path except `/api/health` needs a session from the shared sign-in: 401 without one, and 503 when the sign-in service cannot be reached.
+- **The user decides, the app compares.** Pass or fail is entered by me, never inferred; the app only shows whether the target score or grade is reached, using one list of grade scales that the screens read from the API.
+- **API contract.** `docs/openapi.json` is generated from the backend's operations, so the documented API follows the code.
 
 ## Run
 
 ```powershell
-Copy-Item .env.example .env
+Copy-Item .env.example .env   # change the password, then run
 docker compose up --build -d
 ```
 
-Open http://localhost:8106 . Change the password in `.env` before you run it. Data is stored in the `cert-manager-data` volume, and `docker compose down -v` deletes the data.
-
-Run for development:
-
-```powershell
-docker compose up -d db
-npm run dev
-```
-
-Vite http://localhost:5206, API http://localhost:3106/api/health, host DB port 15406.
-
-Every `/api` path except `/api/health` needs a session from the shared sign-in (#116): without one the response is 401 `{ "error": "unauthorized" }`, and 503 `{ "error": "auth_unavailable" }` when the sign-in service cannot be reached. `GET /api/me` returns the signed-in user. Local development without `AUTH_INTERNAL_URL` runs without the sign-in.
-
-For an existing DB, apply the new files in `database/migrations` by hand (they are applied automatically only on an empty volume).
-
-## Verification
-
-- `npm run check`: format, lint, types, tests, skill sync check, build.
-- DB integration tests need `TEST_DATABASE_URL`, a dedicated test DB with the migrations applied. They are skipped without it.
-- GitHub Actions runs the full check with a PostgreSQL service and builds the Docker image.
-
-## Repository layout
-
-This repository is an umbrella monorepo that holds all the source. `frontend`, `backend`, and `database` are synced with `git subtree split` to the private deploy repositories `cert-manager-frontend`, `cert-manager-backend`, and `cert-manager-db` (`scripts/push-repositories.ps1`, only on request). AWS infrastructure is managed in the shared repository `shared-aws-infrastructure`.
-
-## Docs
-
-- [AI instructions](AGENTS.md) · [Claude instructions](CLAUDE.md) · [DB](database/README.md)
-- [Change records](docs/changes/README.md) · [Daily logs](docs/daily/README.md) · [Next steps](docs/next-steps/README.md)
-- [Scope and data model](docs/design/scope-and-data-model.md) · [Survey of English study material sources](docs/research/english-content-sources.md)
+Open http://localhost:8106 . Data is stored in the `cert-manager-data` volume; `docker compose down -v` deletes it. Without `AUTH_INTERNAL_URL` the API runs without the sign-in, for local use only. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
