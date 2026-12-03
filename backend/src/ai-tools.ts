@@ -5,7 +5,9 @@ import { z } from 'zod/v4';
 
 import { listEarned } from './earned-certifications.js';
 import { listCertifications } from './routes/certifications.js';
+import { serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
+import { todaySummary } from './today-summary.js';
 
 type Db = Pick<Pool, 'query'>;
 
@@ -13,6 +15,18 @@ type Db = Pick<Pool, 'query'>;
 const listInput = z.object({ limit: z.number().int().min(1).max(200).default(50) });
 
 export const tools = [
+  defineTool({
+    name: 'today_summary',
+    description:
+      "Today's figures of this app for the home screen: a headline, up to 4 label/value pairs, whether anything was recorded, and the app path to open. Counts only; no names, titles or notes.",
+    input: z.object({ date: z.iso.date().optional() }),
+    access: 'read',
+    action: 'read',
+    entity: 'summary',
+    run: async ({ date }, { db }: { db: Pick<Pool, 'query'> }) => ({
+      result: await todaySummary(db, date ?? serviceDate()),
+    }),
+  }),
   defineTool({
     name: 'list_certifications',
     description:
