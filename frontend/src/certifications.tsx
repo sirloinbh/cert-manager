@@ -42,6 +42,7 @@ import { ExamAttempts } from './exam-attempts';
 import { toNumber } from './form-fields';
 import { gradeLabel, type GradeScale } from './grade-scale-data';
 import { RequestError } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { formatDate, plural } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
@@ -760,8 +761,13 @@ function FormFields({
 
 export function NewCertification({ paths }: { paths: CertificationPaths }) {
   const navigate = useNavigate();
+  const key = useCreateKey();
   const create = async (input: CertificationInput) => {
-    const { certification } = await certificationApi.create(input);
+    const { certification } = await certificationApi.create(
+      input,
+      key.headersFor('/api/certifications', input),
+    );
+    key.done();
     toast.success(`Added the '${certification.name}' goal`);
     void navigate(paths.detail(certification.id));
   };

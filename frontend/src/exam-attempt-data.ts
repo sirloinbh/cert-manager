@@ -127,10 +127,11 @@ export const examAttemptApi = {
     requestJson<{ today: string; attempts: ExamAttempt[] }>(attemptsPath(certificationId)),
   latest: () =>
     requestJson<{ today: string; attempts: LatestAttempt[] }>('/api/exam-attempts/latest'),
-  create: (certificationId: number, input: ExamAttemptInput) =>
+  create: (certificationId: number, input: ExamAttemptInput, headers?: Record<string, string>) =>
     requestJson<{ attempt: ExamAttempt }>(attemptsPath(certificationId), {
       method: 'POST',
       body: input,
+      headers,
     }),
   update: (certificationId: number, id: number, input: ExamAttemptInput) =>
     requestJson<{ attempt: ExamAttempt }>(`${attemptsPath(certificationId)}/${id}`, {

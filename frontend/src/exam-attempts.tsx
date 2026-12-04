@@ -49,6 +49,7 @@ import { toNumber } from './form-fields';
 import { gradeLabel, type GradeScale, gradesForScore } from './grade-scale-data';
 import { GradeLadder } from './grade-scales';
 import { RequestError } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
@@ -346,6 +347,7 @@ export function ExamAttempts({
     attempt: null,
   });
   const [saving, setSaving] = useState(false);
+  const key = useCreateKey();
   const [askPassed, setAskPassed] = useState(false);
   const titleId = useId();
   const focus = useSectionFocus();
@@ -360,7 +362,12 @@ export function ExamAttempts({
     try {
       ({ attempt: saved } = attempt
         ? await examAttemptApi.update(certification.id, attempt.id, input)
-        : await examAttemptApi.create(certification.id, input));
+        : await examAttemptApi.create(
+            certification.id,
+            input,
+            key.headersFor(`/api/certifications/${certification.id}/attempts`, input),
+          ));
+      key.done();
     } finally {
       setSaving(false);
     }
