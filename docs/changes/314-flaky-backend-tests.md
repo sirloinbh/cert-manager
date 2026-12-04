@@ -6,8 +6,8 @@ Two DB integration tests failed at random: "the backup carries the Level data" (
 
 ## Changes
 
-| File | Change |
-|---|---|
+| File                   | Change                                                                    |
+| ---------------------- | ------------------------------------------------------------------------- |
 | `backend/package.json` | The test script runs `--test-concurrency=1`, as plan-routine already does |
 
 ## Verification
