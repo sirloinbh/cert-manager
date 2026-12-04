@@ -1,0 +1,3 @@
+# Move the SQL out of the study plan, exam attempt and course certificate routes (#281)
+
+`backend/src/data/` holds the queries (`study-plans.ts`, `exam-attempts.ts`, `course-certificates.ts`, `goals.ts`) with the same explicit column lists, row types and the stage/task INSERT under its row lock, unchanged. The three route files only parse the request, call the data functions and answer (no `pool.query` left in them); the course certificate file routes keep the order of the storage calls. Behavior and `docs/openapi.json` are unchanged. `backend/test/data-access.integration.test.ts` calls the data functions directly (CI runs it with the database); the routes' own integration tests cover the same SQL over HTTP.

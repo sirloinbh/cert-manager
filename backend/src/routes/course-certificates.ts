@@ -4,11 +4,23 @@ import express, { type Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
+import {
+  clearFile,
+  createCourseCertificate,
+  deleteCourseCertificate,
+  findCourseCertificate,
+  findFileKey,
+  listCourseCertificates,
+  setFile,
+  updateCourseCertificate,
+} from '../data/course-certificates.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
 import { body, calendarDate, shortText } from '../validation.js';
 
 // Completion certificates of online courses (#236). Columns: docs/design/scope-and-data-model.md section 5.
+// The SQL is in data/course-certificates.ts (#281); the routes parse the request, keep the order of the storage calls and
+// answer.
 
 // The links become hrefs, so only web addresses are accepted.
 // Spelled with character classes, not the i flag, so the OpenAPI pattern stays case-insensitive (#143).
@@ -42,19 +54,6 @@ export const courseCertificateInput = z.object(
   { error: 'Request body must be a JSON object' },
 );
 
-type Row = {
-  id: number;
-  title: string;
-  provider: string;
-  courseUrl: string;
-  credentialUrl: string;
-  completedOn: string;
-  hours: number | null;
-  memo: string;
-  /** The type of the uploaded file; null when there is none. */
-  fileType: string | null;
-};
-
 // #238 The files a certificate can carry, with the first bytes each type starts with.
 const maxFileBytes = 5 * 1024 * 1024;
 const fileSignatures: Record<string, number[]> = {
@@ -65,65 +64,40 @@ const fileSignatures: Record<string, number[]> = {
 const fileTypes = Object.keys(fileSignatures);
 const noStorage = 'File storage is not set up';
 
-const columns = `id, title, provider, course_url AS "courseUrl", credential_url AS "credentialUrl",
-  completed_on AS "completedOn", hours, memo, file_type AS "fileType"`;
-
 const notFound = 'Course certificate not found';
 
 export function registerCourseCertificateRoutes(app: Express, pool: Pool, storage?: ObjectStorage) {
   // Newest completion first.
   app.get('/api/course-certificates', async (_req, res) => {
-    const { rows } = await pool.query<Row>(
-      `SELECT ${columns} FROM course_certificates ORDER BY completed_on DESC, id DESC`,
-    );
-    res.json({ courseCertificates: rows });
+    res.json({ courseCertificates: await listCourseCertificates(pool) });
   });
 
   app.get('/api/course-certificates/:id', async (req, res) => {
     const id = parseId(req.params.id, 'course certificate');
-    const { rows } = await pool.query<Row>(
-      `SELECT ${columns} FROM course_certificates WHERE id = $1`,
-      [id],
-    );
-    if (!rows[0]) throw new HttpError(404, notFound);
-    res.json({ courseCertificate: rows[0] });
+    const courseCertificate = await findCourseCertificate(pool, id);
+    if (!courseCertificate) throw new HttpError(404, notFound);
+    res.json({ courseCertificate });
   });
 
   app.post('/api/course-certificates', async (req, res) => {
     const input = courseCertificateInput.parse(body(req.body));
-    const { rows } = await pool.query<Row>(
-      `INSERT INTO course_certificates (title, provider, course_url, credential_url, completed_on, hours, memo)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING ${columns}`,
-      values(input),
-    );
-    res.status(201).json({ courseCertificate: rows[0] });
+    res.status(201).json({ courseCertificate: await createCourseCertificate(pool, input) });
   });
 
   app.put('/api/course-certificates/:id', async (req, res) => {
     const id = parseId(req.params.id, 'course certificate');
     const input = courseCertificateInput.parse(body(req.body));
-    const { rows } = await pool.query<Row>(
-      `UPDATE course_certificates
-       SET title = $2, provider = $3, course_url = $4, credential_url = $5, completed_on = $6, hours = $7,
-         memo = $8, updated_at = now()
-       WHERE id = $1
-       RETURNING ${columns}`,
-      [id, ...values(input)],
-    );
-    if (!rows[0]) throw new HttpError(404, notFound);
-    res.json({ courseCertificate: rows[0] });
+    const courseCertificate = await updateCourseCertificate(pool, id, input);
+    if (!courseCertificate) throw new HttpError(404, notFound);
+    res.json({ courseCertificate });
   });
 
   app.delete('/api/course-certificates/:id', async (req, res) => {
     const id = parseId(req.params.id, 'course certificate');
-    const { rows } = await pool.query<{ fileKey: string | null }>(
-      'DELETE FROM course_certificates WHERE id = $1 RETURNING file_key AS "fileKey"',
-      [id],
-    );
-    if (!rows[0]) throw new HttpError(404, notFound);
+    const deleted = await deleteCourseCertificate(pool, id);
+    if (!deleted) throw new HttpError(404, notFound);
     // The record is gone either way; a file that could not be removed is logged, not an error for the owner.
-    if (rows[0].fileKey && storage) await storage.delete(rows[0].fileKey).catch(logLeftover);
+    if (deleted.fileKey && storage) await storage.delete(deleted.fileKey).catch(logLeftover);
     res.status(204).end();
   });
 
@@ -140,38 +114,28 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
         throw new HttpError(400, 'The file is empty');
       if (!fileSignatures[type]?.every((byte, index) => bytes[index] === byte))
         throw new HttpError(400, 'The file content does not match its type');
-      const current = await pool.query<{ fileKey: string | null }>(
-        'SELECT file_key AS "fileKey" FROM course_certificates WHERE id = $1',
-        [id],
-      );
-      if (!current.rows[0]) throw new HttpError(404, notFound);
+      const current = await findFileKey(pool, id);
+      if (!current) throw new HttpError(404, notFound);
       const key = `course-certificates/${id}/${randomUUID()}`;
       await storage.put(key, bytes, type);
-      const { rows } = await pool.query<Row>(
-        `UPDATE course_certificates SET file_key = $2, file_type = $3, updated_at = now()
-         WHERE id = $1 RETURNING ${columns}`,
-        [id, key, type],
-      );
-      if (!rows[0]) {
+      const courseCertificate = await setFile(pool, id, key, type);
+      if (!courseCertificate) {
         // Deleted while uploading: do not leave the new file behind.
         await storage.delete(key).catch(logLeftover);
         throw new HttpError(404, notFound);
       }
       // The replaced file is no longer used.
-      if (current.rows[0].fileKey) await storage.delete(current.rows[0].fileKey).catch(logLeftover);
-      res.json({ courseCertificate: rows[0] });
+      if (current.fileKey) await storage.delete(current.fileKey).catch(logLeftover);
+      res.json({ courseCertificate });
     },
   );
 
   app.get('/api/course-certificates/:id/file', async (req, res) => {
     const id = parseId(req.params.id, 'course certificate');
     if (!storage) throw new HttpError(503, noStorage);
-    const { rows } = await pool.query<{ fileKey: string | null }>(
-      'SELECT file_key AS "fileKey" FROM course_certificates WHERE id = $1',
-      [id],
-    );
-    if (!rows[0]) throw new HttpError(404, notFound);
-    const object = rows[0].fileKey ? await storage.get(rows[0].fileKey) : null;
+    const found = await findFileKey(pool, id);
+    if (!found) throw new HttpError(404, notFound);
+    const object = found.fileKey ? await storage.get(found.fileKey) : null;
     if (!object) throw new HttpError(404, 'This course certificate has no file');
     // The stored type, never one the browser guesses; the file is private to the signed-in owner.
     res
@@ -189,21 +153,14 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
 
   app.delete('/api/course-certificates/:id/file', async (req, res) => {
     const id = parseId(req.params.id, 'course certificate');
-    const current = await pool.query<{ fileKey: string | null }>(
-      'SELECT file_key AS "fileKey" FROM course_certificates WHERE id = $1',
-      [id],
-    );
-    if (!current.rows[0]) throw new HttpError(404, notFound);
-    const key = current.rows[0].fileKey;
+    const current = await findFileKey(pool, id);
+    if (!current) throw new HttpError(404, notFound);
+    const key = current.fileKey;
     if (key && !storage) throw new HttpError(503, noStorage);
-    const { rows } = await pool.query<Row>(
-      `UPDATE course_certificates SET file_key = NULL, file_type = NULL, updated_at = now()
-       WHERE id = $1 RETURNING ${columns}`,
-      [id],
-    );
-    if (!rows[0]) throw new HttpError(404, notFound);
+    const courseCertificate = await clearFile(pool, id);
+    if (!courseCertificate) throw new HttpError(404, notFound);
     if (key && storage) await storage.delete(key).catch(logLeftover);
-    res.json({ courseCertificate: rows[0] });
+    res.json({ courseCertificate });
   });
 }
 
@@ -212,13 +169,3 @@ const logLeftover = (error: unknown) =>
     'Could not remove a course certificate file:',
     error instanceof Error ? error.message : error,
   );
-
-const values = (input: z.infer<typeof courseCertificateInput>) => [
-  input.title,
-  input.provider,
-  input.courseUrl,
-  input.credentialUrl,
-  input.completedOn,
-  input.hours,
-  input.memo,
-];

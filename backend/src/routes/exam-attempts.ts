@@ -2,11 +2,19 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { named } from '../named-params.js';
+import {
+  createAttempt,
+  deleteAttempt,
+  latestAttempts,
+  listAttempts,
+  updateAttempt,
+} from '../data/exam-attempts.js';
+import { goalExists } from '../data/goals.js';
 import { HttpError, parseId } from '../standard/http.js';
 import { body, calendarDate, shortText } from '../validation.js';
 
 // Exam attempts and earned certifications (#32). Columns and rules: docs/design/scope-and-data-model.md section 5.
+// The SQL is in data/exam-attempts.ts (#281); the routes parse the request and answer.
 
 const outcomes = ['waiting', 'passed', 'failed', 'scored'] as const;
 
@@ -57,31 +65,6 @@ export const attemptInput = z
     }
   });
 
-type AttemptRow = {
-  id: number;
-  certificationId: number;
-  examDate: string;
-  outcome: (typeof outcomes)[number];
-  score: number | null;
-  grade: string | null;
-  expiresOn: string | null;
-  daysUntilExpiry: number | null;
-  memo: string;
-};
-
-// daysUntilExpiry is negative once the last valid day has passed.
-const columns = `a.id, a.certification_id AS "certificationId",
-  a.exam_date AS "examDate", a.outcome, a.score, a.grade, a.expires_on AS "expiresOn",
-  a.expires_on - :today::date AS "daysUntilExpiry", a.memo`;
-
-// Used by INSERT and UPDATE with the parameters from values(); `c` is the goal.
-// Adding months clamps to the month's last day (2024-02-29 + 24 months = 2026-02-28).
-const expiresOn = `CASE
-    WHEN :outcome::text NOT IN ('passed', 'scored') OR c.validity_kind = 'none' THEN NULL
-    WHEN :expiresOnGiven::boolean THEN :expiresOn::date
-    WHEN c.validity_kind = 'months' THEN (:examDate::date + make_interval(months => c.validity_months))::date
-  END`;
-
 const goalNotFound = 'Certification goal not found';
 const attemptNotFound = 'Exam attempt not found';
 
@@ -89,94 +72,38 @@ export function registerExamAttemptRoutes(app: Express, pool: Pool, today: () =>
   // The newest passed or scored attempt of each goal, which decides that goal's expiry on the dashboard.
   app.get('/api/exam-attempts/latest', async (_req, res) => {
     const current = today();
-    const query = named(
-      `SELECT DISTINCT ON (a.certification_id) ${columns},
-         c.name, c.validity_kind AS "validityKind"
-       FROM exam_attempts a
-       JOIN certifications c ON c.id = a.certification_id
-       WHERE a.outcome IN ('passed', 'scored')
-       ORDER BY a.certification_id, a.exam_date DESC, a.id DESC`,
-      { today: current },
-    );
-    const { rows } = await pool.query<AttemptRow & { name: string; validityKind: string }>(
-      query.text,
-      query.values,
-    );
-    res.json({ today: current, attempts: rows });
+    res.json({ today: current, attempts: await latestAttempts(pool, current) });
   });
 
   // Newest exam first.
   app.get('/api/certifications/:id/attempts', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const current = today();
-    const goal = await pool.query('SELECT 1 FROM certifications WHERE id = $1', [id]);
-    if (!goal.rowCount) throw new HttpError(404, goalNotFound);
-    const query = named(
-      `SELECT ${columns} FROM exam_attempts a
-       WHERE a.certification_id = :id
-       ORDER BY a.exam_date DESC, a.id DESC`,
-      { today: current, id },
-    );
-    const { rows } = await pool.query<AttemptRow>(query.text, query.values);
-    res.json({ today: current, attempts: rows });
+    if (!(await goalExists(pool, id))) throw new HttpError(404, goalNotFound);
+    res.json({ today: current, attempts: await listAttempts(pool, id, current) });
   });
 
   app.post('/api/certifications/:id/attempts', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const input = attemptInput.parse(body(req.body));
-    const query = named(
-      `INSERT INTO exam_attempts AS a
-         (certification_id, exam_date, outcome, score, grade, expires_on, memo)
-       SELECT c.id, :examDate::date, :outcome::text, :score::integer, :grade::text, ${expiresOn}, :memo::text
-       FROM certifications c WHERE c.id = :id
-       RETURNING ${columns}`,
-      { ...values(input), today: today(), id },
-    );
-    const { rows } = await pool.query<AttemptRow>(query.text, query.values);
-    if (!rows[0]) throw new HttpError(404, goalNotFound);
-    res.status(201).json({ attempt: rows[0] });
+    const attempt = await createAttempt(pool, id, input, today());
+    if (!attempt) throw new HttpError(404, goalNotFound);
+    res.status(201).json({ attempt });
   });
 
   app.put('/api/certifications/:id/attempts/:attemptId', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const attemptId = parseId(req.params.attemptId, 'exam attempt');
     const input = attemptInput.parse(body(req.body));
-    const query = named(
-      `UPDATE exam_attempts a SET exam_date = :examDate::date, outcome = :outcome::text, score = :score::integer,
-         grade = :grade::text, expires_on = ${expiresOn}, memo = :memo::text, updated_at = now()
-       FROM certifications c
-       WHERE a.id = :attemptId AND a.certification_id = :id AND c.id = a.certification_id
-       RETURNING ${columns}`,
-      { ...values(input), today: today(), id, attemptId },
-    );
-    const { rows } = await pool.query<AttemptRow>(query.text, query.values);
-    if (!rows[0]) throw new HttpError(404, attemptNotFound);
-    res.json({ attempt: rows[0] });
+    const attempt = await updateAttempt(pool, id, attemptId, input, today());
+    if (!attempt) throw new HttpError(404, attemptNotFound);
+    res.json({ attempt });
   });
 
   app.delete('/api/certifications/:id/attempts/:attemptId', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const attemptId = parseId(req.params.attemptId, 'exam attempt');
-    const { rowCount } = await pool.query(
-      'DELETE FROM exam_attempts WHERE id = $1 AND certification_id = $2',
-      [attemptId, id],
-    );
-    if (!rowCount) throw new HttpError(404, attemptNotFound);
+    if (!(await deleteAttempt(pool, id, attemptId))) throw new HttpError(404, attemptNotFound);
     res.status(204).end();
   });
-}
-
-// The named parameters of the SQL above; expiresOnGiven tells a given expiry (or null = not known) from a left-out one.
-function values(input: z.infer<typeof attemptInput>) {
-  const waiting = input.outcome === 'waiting';
-  return {
-    examDate: input.examDate,
-    outcome: input.outcome,
-    score: waiting ? null : input.score,
-    // Before the result there is no grade to know (NULL); afterwards an empty text means the exam has none.
-    grade: waiting ? null : (input.grade ?? ''),
-    expiresOn: input.expiresOn ?? null,
-    expiresOnGiven: input.expiresOn !== undefined,
-    memo: input.memo,
-  };
 }

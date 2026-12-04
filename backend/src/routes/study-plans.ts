@@ -2,11 +2,25 @@ import type { Express } from 'express';
 import type { Pool } from 'pg';
 import { z } from 'zod/v4';
 
-import { withTransaction } from '../standard/db.js';
+import { goalExists } from '../data/goals.js';
+import {
+  createStage,
+  createTask,
+  deleteStage,
+  deleteTask,
+  planOf,
+  planProgress,
+  setCompleted,
+  tasksBetween,
+  tasksDue,
+  updateStage,
+  updateTask,
+} from '../data/study-plans.js';
 import { HttpError, parseId } from '../standard/http.js';
 import { body, calendarDate } from '../validation.js';
 
 // Study plans (#33): a goal's stages and their tasks. Columns and rules: docs/design/scope-and-data-model.md section 5.
+// The SQL is in data/study-plans.ts (#281); the routes parse the request and answer.
 
 const title = (label: string) =>
   z
@@ -74,32 +88,6 @@ export const rangeQuery = z
     }
   });
 
-type StageRow = {
-  id: number;
-  certificationId: number;
-  title: string;
-  position: number;
-  startDate: string | null;
-  endDate: string | null;
-};
-
-type TaskRow = {
-  id: number;
-  stageId: number;
-  title: string;
-  position: number;
-  dueDate: string | null;
-  daysUntilDue: number | null;
-  completedAt: Date | null;
-};
-
-const stageColumns = `s.id, s.certification_id AS "certificationId", s.title, s.position,
-  s.start_date AS "startDate", s.end_date AS "endDate"`;
-
-// daysUntilDue is negative once the due date has passed. `today` names the query parameter.
-const taskColumns = (today: string) => `t.id, t.stage_id AS "stageId", t.title, t.position,
-  t.due_date AS "dueDate", t.due_date - ${today}::date AS "daysUntilDue", t.completed_at AS "completedAt"`;
-
 const goalNotFound = 'Certification goal not found';
 const stageNotFound = 'Study stage not found';
 const taskNotFound = 'Task not found';
@@ -109,27 +97,13 @@ export function registerStudyPlanRoutes(app: Express, pool: Pool, today: () => s
   app.get('/api/certifications/:id/plan', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const current = today();
-    const goal = await pool.query('SELECT 1 FROM certifications WHERE id = $1', [id]);
-    if (!goal.rowCount) throw new HttpError(404, goalNotFound);
-    const stages = await pool.query<StageRow>(
-      `SELECT ${stageColumns} FROM study_stages s
-       WHERE s.certification_id = $1
-       ORDER BY s.position`,
-      [id],
-    );
-    const tasks = await pool.query<TaskRow>(
-      `SELECT ${taskColumns('$1')} FROM study_tasks t
-       JOIN study_stages s ON s.id = t.stage_id
-       WHERE s.certification_id = $2
-       ORDER BY t.position`,
-      [current, id],
-    );
-    const list = tasks.rows;
+    if (!(await goalExists(pool, id))) throw new HttpError(404, goalNotFound);
+    const { stages, tasks } = await planOf(pool, id, current);
     res.json({
       today: current,
-      stages: stages.rows.map((stage) => ({
+      stages: stages.map((stage) => ({
         ...stage,
-        tasks: list.filter((task) => task.stageId === stage.id),
+        tasks: tasks.filter((task) => task.stageId === stage.id),
       })),
     });
   });
@@ -137,161 +111,73 @@ export function registerStudyPlanRoutes(app: Express, pool: Pool, today: () => s
   // The dashboard's list: not done and due today or earlier, the oldest first.
   app.get('/api/study-tasks/today', async (_req, res) => {
     const current = today();
-    const { rows } = await pool.query<
-      TaskRow & { certificationId: number; certificationName: string }
-    >(
-      `SELECT ${taskColumns('$1')}, c.id AS "certificationId", c.name AS "certificationName"
-       FROM study_tasks t
-       JOIN study_stages s ON s.id = t.stage_id
-       JOIN certifications c ON c.id = s.certification_id
-       WHERE t.completed_at IS NULL AND t.due_date <= $1::date
-       ORDER BY t.due_date, c.id, s.position, t.position`,
-      [current],
-    );
-    res.json({
-      today: current,
-      tasks: rows.map((row) => ({ ...row, certificationId: row.certificationId })),
-    });
+    res.json({ today: current, tasks: await tasksDue(pool, current) });
   });
 
   // The Week and 12 weeks pages: every task (done or not) due from one day to another, both included, by due date.
   app.get('/api/study-tasks', async (req, res) => {
     const { from, to } = rangeQuery.parse(req.query);
     const current = today();
-    const { rows } = await pool.query<
-      TaskRow & { certificationId: number; certificationName: string }
-    >(
-      `SELECT ${taskColumns('$1')}, c.id AS "certificationId", c.name AS "certificationName"
-       FROM study_tasks t
-       JOIN study_stages s ON s.id = t.stage_id
-       JOIN certifications c ON c.id = s.certification_id
-       WHERE t.due_date BETWEEN $2::date AND $3::date
-       ORDER BY t.due_date, c.id, s.position, t.position`,
-      [current, from, to],
-    );
-    res.json({ today: current, from, to, tasks: rows });
+    res.json({ today: current, from, to, tasks: await tasksBetween(pool, current, from, to) });
   });
 
   // The dashboard's plan progress: the tasks of each goal that has any, done and in all.
   app.get('/api/study-tasks/progress', async (_req, res) => {
-    const { rows } = await pool.query<{
-      certificationId: number;
-      certificationName: string;
-      total: number;
-      done: number;
-    }>(
-      `SELECT c.id AS "certificationId", c.name AS "certificationName",
-         count(t.id)::int AS total, count(t.completed_at)::int AS done
-       FROM certifications c
-       JOIN study_stages s ON s.certification_id = c.id
-       JOIN study_tasks t ON t.stage_id = s.id
-       GROUP BY c.id, c.name
-       ORDER BY c.name, c.id`,
-    );
-    res.json({ goals: rows });
+    res.json({ goals: await planProgress(pool) });
   });
 
-  // A new stage or task goes last. The parent goal or stage row is locked first, in one transaction, so two quick
-  // adds run one after the other and the second one sees the first one's position (#141). The INSERT is a separate
-  // statement because it must read MAX(position) after the lock is held, not from the snapshot taken before.
+  // A new stage or task goes last, under a row lock (data/study-plans.ts).
   app.post('/api/certifications/:id/stages', async (req, res) => {
     const id = parseId(req.params.id, 'certification goal');
     const input = stageInput.parse(body(req.body));
-    const stage = await withTransaction(pool, async (client) => {
-      const goal = await client.query(
-        'SELECT 1 FROM certifications WHERE id = $1 FOR NO KEY UPDATE',
-        [id],
-      );
-      if (!goal.rowCount) throw new HttpError(404, goalNotFound);
-      const { rows } = await client.query<StageRow>(
-        `INSERT INTO study_stages AS s (certification_id, title, position, start_date, end_date)
-         VALUES ($1, $2::text,
-           (SELECT COALESCE(MAX(e.position), 0) + 1 FROM study_stages e WHERE e.certification_id = $1),
-           $3::date, $4::date)
-         RETURNING ${stageColumns}`,
-        [id, input.title, input.startDate, input.endDate],
-      );
-      return rows[0];
-    });
+    const stage = await createStage(pool, id, input);
+    if (!stage) throw new HttpError(404, goalNotFound);
     res.status(201).json({ stage: { ...stage, tasks: [] } });
   });
 
   app.put('/api/study-stages/:id', async (req, res) => {
     const id = parseId(req.params.id, 'study stage');
     const input = stageInput.parse(body(req.body));
-    const { rows } = await pool.query<StageRow>(
-      `UPDATE study_stages s SET title = $2, start_date = $3, end_date = $4, updated_at = now()
-       WHERE s.id = $1
-       RETURNING ${stageColumns}`,
-      [id, input.title, input.startDate, input.endDate],
-    );
-    if (!rows[0]) throw new HttpError(404, stageNotFound);
-    res.json({ stage: rows[0] });
+    const stage = await updateStage(pool, id, input);
+    if (!stage) throw new HttpError(404, stageNotFound);
+    res.json({ stage });
   });
 
   // Its tasks go with it.
   app.delete('/api/study-stages/:id', async (req, res) => {
     const id = parseId(req.params.id, 'study stage');
-    const { rowCount } = await pool.query('DELETE FROM study_stages WHERE id = $1', [id]);
-    if (!rowCount) throw new HttpError(404, stageNotFound);
+    if (!(await deleteStage(pool, id))) throw new HttpError(404, stageNotFound);
     res.status(204).end();
   });
 
   app.post('/api/study-stages/:id/tasks', async (req, res) => {
     const id = parseId(req.params.id, 'study stage');
     const input = taskInput.parse(body(req.body));
-    const task = await withTransaction(pool, async (client) => {
-      const stage = await client.query(
-        'SELECT 1 FROM study_stages WHERE id = $1 FOR NO KEY UPDATE',
-        [id],
-      );
-      if (!stage.rowCount) throw new HttpError(404, stageNotFound);
-      const { rows } = await client.query<TaskRow>(
-        `INSERT INTO study_tasks AS t (stage_id, title, position, due_date)
-         VALUES ($1, $2::text,
-           (SELECT COALESCE(MAX(e.position), 0) + 1 FROM study_tasks e WHERE e.stage_id = $1),
-           $3::date)
-         RETURNING ${taskColumns('$4')}`,
-        [id, input.title, input.dueDate, today()],
-      );
-      return rows[0];
-    });
+    const task = await createTask(pool, id, input, today());
+    if (!task) throw new HttpError(404, stageNotFound);
     res.status(201).json({ task });
   });
 
   app.put('/api/study-tasks/:id', async (req, res) => {
     const id = parseId(req.params.id, 'task');
     const input = taskInput.parse(body(req.body));
-    const { rows } = await pool.query<TaskRow>(
-      `UPDATE study_tasks t SET title = $2, due_date = $3, updated_at = now()
-       WHERE t.id = $1
-       RETURNING ${taskColumns('$4')}`,
-      [id, input.title, input.dueDate, today()],
-    );
-    if (!rows[0]) throw new HttpError(404, taskNotFound);
-    res.json({ task: rows[0] });
+    const task = await updateTask(pool, id, input, today());
+    if (!task) throw new HttpError(404, taskNotFound);
+    res.json({ task });
   });
 
   // Asking for a finished task to be finished again keeps the moment it was first finished.
   app.patch('/api/study-tasks/:id/completion', async (req, res) => {
     const id = parseId(req.params.id, 'task');
     const input = completionInput.parse(body(req.body));
-    const { rows } = await pool.query<TaskRow>(
-      `UPDATE study_tasks t
-       SET completed_at = CASE WHEN $2::boolean THEN COALESCE(t.completed_at, now()) END,
-         updated_at = now()
-       WHERE t.id = $1
-       RETURNING ${taskColumns('$3')}`,
-      [id, input.completed, today()],
-    );
-    if (!rows[0]) throw new HttpError(404, taskNotFound);
-    res.json({ task: rows[0] });
+    const task = await setCompleted(pool, id, input.completed, today());
+    if (!task) throw new HttpError(404, taskNotFound);
+    res.json({ task });
   });
 
   app.delete('/api/study-tasks/:id', async (req, res) => {
     const id = parseId(req.params.id, 'task');
-    const { rowCount } = await pool.query('DELETE FROM study_tasks WHERE id = $1', [id]);
-    if (!rowCount) throw new HttpError(404, taskNotFound);
+    if (!(await deleteTask(pool, id))) throw new HttpError(404, taskNotFound);
     res.status(204).end();
   });
 }
