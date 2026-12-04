@@ -7,7 +7,7 @@ import { named } from '../named-params.js';
 
 type Db = Pick<Pool, 'query'>;
 
-export type Outcome = 'waiting' | 'passed' | 'failed' | 'scored';
+type Outcome = 'waiting' | 'passed' | 'failed' | 'scored';
 
 /** What a request may carry after validation; `expiresOn` left out asks for the goal's default. */
 export type AttemptInput = {
