@@ -30,6 +30,7 @@ import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Spinner } from './components/ui/spinner';
 import { RequestError } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { plural } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
@@ -209,6 +210,7 @@ export function StudyPlan({
     setEditing({ open: true, target });
   };
 
+  const key = useCreateKey();
   const save = async (text: string, dates: Record<string, string | null>) => {
     const { target } = editing;
     let change: (plan: Plan) => Plan;
@@ -222,13 +224,23 @@ export function StudyPlan({
         };
         const { stage } = target.stage
           ? await studyPlanApi.updateStage(target.stage.id, input)
-          : await studyPlanApi.createStage(certification.id, input);
+          : await studyPlanApi.createStage(
+              certification.id,
+              input,
+              key.headersFor(`/api/certifications/${certification.id}/stages`, input),
+            );
+        key.done();
         change = withStage(stage);
       } else {
         const input = { title: text, dueDate: dates.dueDate ?? null };
         const { task } = target.task
           ? await studyPlanApi.updateTask(target.task.id, input)
-          : await studyPlanApi.createTask(target.stage.id, input);
+          : await studyPlanApi.createTask(
+              target.stage.id,
+              input,
+              key.headersFor(`/api/study-stages/${target.stage.id}/tasks`, input),
+            );
+        key.done();
         change = target.task ? withTask(task) : withNewTask(task);
       }
     } finally {

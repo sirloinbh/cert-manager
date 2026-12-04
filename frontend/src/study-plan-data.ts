@@ -85,10 +85,11 @@ export const studyPlanApi = {
       `/api/study-tasks?from=${from}&to=${to}`,
     ),
   progress: () => requestJson<{ goals: GoalProgress[] }>('/api/study-tasks/progress'),
-  createStage: (certificationId: number, input: StageInput) =>
+  createStage: (certificationId: number, input: StageInput, headers?: Record<string, string>) =>
     requestJson<{ stage: StudyStage }>(`${planPath(certificationId)}/stages`, {
       method: 'POST',
       body: input,
+      headers,
     }),
   updateStage: (id: number, input: StageInput) =>
     requestJson<{ stage: Omit<StudyStage, 'tasks'> }>(`/api/study-stages/${id}`, {
@@ -97,10 +98,11 @@ export const studyPlanApi = {
     }),
   removeStage: (id: number) =>
     requestJson<undefined>(`/api/study-stages/${id}`, { method: 'DELETE' }),
-  createTask: (stageId: number, input: TaskInput) =>
+  createTask: (stageId: number, input: TaskInput, headers?: Record<string, string>) =>
     requestJson<{ task: StudyTask }>(`/api/study-stages/${stageId}/tasks`, {
       method: 'POST',
       body: input,
+      headers,
     }),
   updateTask: (id: number, input: TaskInput) =>
     requestJson<{ task: StudyTask }>(`/api/study-tasks/${id}`, { method: 'PUT', body: input }),

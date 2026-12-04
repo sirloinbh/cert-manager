@@ -13,6 +13,7 @@ import { registerStudyPlanRoutes } from './routes/study-plans.js';
 import { registerUserActionRoutes } from './routes/user-actions.js';
 import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
+import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
@@ -52,6 +53,11 @@ export function createApp(
   // #116: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) app.use('/api', options.auth);
   app.get('/api/me', meHandler);
+  // The create routes take an Idempotency-Key (#282): a repeated key answers with the first result.
+  app.use(
+    ['/api/certifications', '/api/course-certificates', '/api/study-stages', '/api/user-actions'],
+    idempotent(pool),
+  );
   registerCertificationRoutes(app, pool, today);
   registerExamAttemptRoutes(app, pool, today);
   registerCourseCertificateRoutes(app, pool, options.storage);

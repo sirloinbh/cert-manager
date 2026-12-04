@@ -44,8 +44,12 @@ const base = '/api/course-certificates';
 
 export const courseCertificateApi = {
   list: () => requestJson<{ courseCertificates: CourseCertificate[] }>(base),
-  create: (input: CourseCertificateInput) =>
-    requestJson<{ courseCertificate: CourseCertificate }>(base, { method: 'POST', body: input }),
+  create: (input: CourseCertificateInput, headers?: Record<string, string>) =>
+    requestJson<{ courseCertificate: CourseCertificate }>(base, {
+      method: 'POST',
+      body: input,
+      headers,
+    }),
   update: (id: number, input: CourseCertificateInput) =>
     requestJson<{ courseCertificate: CourseCertificate }>(`${base}/${id}`, {
       method: 'PUT',

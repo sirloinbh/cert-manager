@@ -33,6 +33,7 @@ import {
 } from './course-certificate-data';
 import { toNumber } from './form-fields';
 import { RequestError } from './lib/api';
+import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
@@ -218,6 +219,7 @@ export function CourseCertificates() {
     record: null,
   });
   const [saving, setSaving] = useState(false);
+  const key = useCreateKey();
   const focus = useSectionFocus();
   const openForm = (event: MouseEvent<HTMLElement>, record: CourseCertificate | null) => {
     focus.remember(event);
@@ -234,7 +236,11 @@ export function CourseCertificates() {
     try {
       ({ courseCertificate: saved } = record
         ? await courseCertificateApi.update(record.id, input)
-        : await courseCertificateApi.create(input));
+        : await courseCertificateApi.create(
+            input,
+            key.headersFor('/api/course-certificates', input),
+          ));
+      key.done();
     } catch (error) {
       setSaving(false);
       throw error;
