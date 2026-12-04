@@ -8,6 +8,7 @@ import {
   deadlineCountdown,
   examCountdown,
 } from './certification-data';
+import { ProgressBar } from './components/progress-bar/progress-bar';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { Checkbox } from './components/ui/checkbox';
@@ -49,31 +50,15 @@ import { useSectionFocus } from './use-section-focus';
 
 // Screens for study plans (#33): the section on a goal's detail page and the dashboard card.
 
-function ProgressBar({ label, value }: { label: string; value: number }) {
-  return (
-    <div
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={value}
-      className="h-2 w-full overflow-hidden rounded-full bg-muted"
-    >
-      <div className="h-full rounded-full bg-primary" style={{ width: `${value}%` }} />
-    </div>
-  );
-}
-
 function ProgressLine({ label, tasks }: { label: string; tasks: StudyTask[] }) {
   const value = progress(tasks);
   if (!value) return null;
   return (
-    <div className="flex flex-col gap-1">
-      <p className="text-body-sm wrap-anywhere">
-        {label} {value.done}/{value.total} · {value.percent}%
-      </p>
-      <ProgressBar label={label} value={value.percent} />
-    </div>
+    <ProgressBar
+      label={label}
+      value={value.percent}
+      valueText={`${value.done}/${value.total} · ${value.percent}%`}
+    />
   );
 }
 
