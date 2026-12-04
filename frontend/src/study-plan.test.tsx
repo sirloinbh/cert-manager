@@ -263,7 +263,10 @@ test('checking a task changes the stage and overall progress right away', async 
     'aria-valuenow',
     '50',
   );
-  expect(screen.getByText('Overall progress 1/3 · 33%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '1/3 · 33%',
+  );
 
   fireEvent.click(screen.getByRole('checkbox', { name: '기출 풀기' }));
   await waitFor(() =>
@@ -292,7 +295,10 @@ test('checking a task changes the stage and overall progress right away', async 
   await waitFor(() =>
     expect(screen.getByRole('checkbox', { name: '단어 외우기' })).not.toBeChecked(),
   );
-  expect(screen.getByText('Overall progress 1/3 · 33%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '1/3 · 33%',
+  );
 });
 
 test('a second click while saving does not send another request', async () => {
@@ -502,7 +508,10 @@ test('checking moves the progress before the server answers', async () => {
   );
   // Another task can be checked meanwhile, and both are sent.
   fireEvent.click(screen.getByRole('checkbox', { name: '단어 외우기' }));
-  expect(screen.getByText('Overall progress 1/2 · 50%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '1/2 · 50%',
+  );
   expect(api.sent.filter((item) => item.path.endsWith('/completion'))).toHaveLength(2);
 
   release();
@@ -511,15 +520,24 @@ test('checking moves the progress before the server answers', async () => {
   );
   expect(screen.getByRole('checkbox', { name: '기출 풀기' })).toBeChecked();
   expect(screen.getByRole('checkbox', { name: '단어 외우기' })).not.toBeChecked();
-  expect(screen.getByText('Overall progress 1/2 · 50%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '1/2 · 50%',
+  );
 });
 
 test('a failed check takes the progress back', async () => {
   await openDetail({ stages: [week()], completionFails: true });
   fireEvent.click(await screen.findByRole('checkbox', { name: '기출 풀기' }));
-  expect(screen.getByText('Overall progress 2/2 · 100%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '2/2 · 100%',
+  );
   expect(await screen.findByText('Could not save the completion')).toBeInTheDocument();
-  expect(screen.getByText('Overall progress 1/2 · 50%')).toBeInTheDocument();
+  expect(screen.getByRole('progressbar', { name: 'Overall progress' })).toHaveAttribute(
+    'aria-valuetext',
+    '1/2 · 50%',
+  );
 });
 
 // Finding by role takes most of the time in these tests, so each one opens the form as few times as it can.
