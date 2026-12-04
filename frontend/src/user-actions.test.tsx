@@ -1,10 +1,16 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
 import { toast } from './components/ui/sonner';
+import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { alertCount, type UserAction } from './user-action-data';
+
+// The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 const today = '2027-03-08';
 

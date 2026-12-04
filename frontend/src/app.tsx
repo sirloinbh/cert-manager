@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Award, GraduationCap, ListTodo, Milestone } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, Suspense, useEffect, useState } from 'react';
 import {
   BrowserRouter,
   generatePath,
@@ -11,26 +11,31 @@ import {
 } from 'react-router';
 
 import type { CertificationPaths } from './certification-data';
-import {
-  CertificationDetail,
-  CertificationList,
-  EditCertification,
-  NewCertification,
-  UpcomingExams,
-} from './certifications';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
+import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
-import { CourseCertificates } from './course-certificates';
-import { DataExport, DataImport } from './data-transfer';
-import { ExpiringCertifications } from './exam-attempts';
 import { type Health, healthText } from './health';
-import { LevelPage } from './level/level-page';
 import { serviceToday } from './lib/format';
 import { DashboardIcon, SettingsIcon } from './lib/icons';
 import { createQueryClient } from './lib/query';
-import { PlanProgress, Week, Weeks } from './plan-weeks';
+import {
+  CertificationDetail,
+  CertificationList,
+  CourseCertificates,
+  DataExport,
+  DataImport,
+  EditCertification,
+  ExpiringCertifications,
+  LevelPage,
+  NewCertification,
+  PlanProgress,
+  preloadPages,
+  UpcomingExams,
+  Week,
+  Weeks,
+} from './pages';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { TodayTasks } from './study-plan';
@@ -170,6 +175,11 @@ function Page({
 
 function AppRoutes() {
   const health = useHealth();
+  // Fetch the other pages' chunks once the first screen has settled.
+  useEffect(() => {
+    const idle = window.requestIdleCallback ?? ((run: () => void) => window.setTimeout(run, 2000));
+    idle(() => void preloadPages());
+  }, []);
   const today = useServiceToday();
   return (
     <BrowserRouter useTransitions={false}>
@@ -185,62 +195,70 @@ function AppRoutes() {
             </>
           }
         >
-          <Routes>
-            <Route
-              path={pages.today}
-              element={
-                <Page title="Today" health={health}>
-                  <TodayTasks paths={certificationPaths} />
-                </Page>
-              }
-            />
-            {/* #244 Week and 12 weeks are views of the Dashboard. */}
-            <Route
-              path="/week"
-              element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
-            />
-            <Route
-              path="/weeks"
-              element={<Navigate to={`${pages.dashboard}?view=12weeks`} replace />}
-            />
-            <Route
-              path={pages.dashboard}
-              element={
-                <Page title="Dashboard" health={health}>
-                  <DashboardViews today={today} />
-                </Page>
-              }
-            />
-            <Route
-              path={pages.certifications}
-              element={<CertificationList paths={certificationPaths} />}
-            />
-            <Route
-              path={pages.newCertification}
-              element={<NewCertification paths={certificationPaths} />}
-            />
-            <Route
-              path={pages.certification}
-              element={<CertificationDetail paths={certificationPaths} />}
-            />
-            <Route
-              path={pages.editCertification}
-              element={<EditCertification paths={certificationPaths} />}
-            />
-            <Route path={pages.courseCertificates} element={<CourseCertificates />} />
-            {/* #266 LevelPage renders its own header, like the course certificates page. */}
-            <Route path={pages.level} element={<LevelPage goal="Certifications and English" />} />
-            <Route
-              path={pages.settings}
-              element={
-                <Page title="Settings" health={health}>
-                  <DataExport />
-                  <DataImport />
-                </Page>
-              }
-            />
-            <Route path="*" element={<Navigate to={pages.today} replace />} />
-          </Routes>
+          <Suspense
+            fallback={
+              <div role="status" aria-label="Loading the page">
+                <Skeleton className="h-40 w-full" />
+              </div>
+            }
+          >
+            <Routes>
+              <Route
+                path={pages.today}
+                element={
+                  <Page title="Today" health={health}>
+                    <TodayTasks paths={certificationPaths} />
+                  </Page>
+                }
+              />
+              {/* #244 Week and 12 weeks are views of the Dashboard. */}
+              <Route
+                path="/week"
+                element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
+              />
+              <Route
+                path="/weeks"
+                element={<Navigate to={`${pages.dashboard}?view=12weeks`} replace />}
+              />
+              <Route
+                path={pages.dashboard}
+                element={
+                  <Page title="Dashboard" health={health}>
+                    <DashboardViews today={today} />
+                  </Page>
+                }
+              />
+              <Route
+                path={pages.certifications}
+                element={<CertificationList paths={certificationPaths} />}
+              />
+              <Route
+                path={pages.newCertification}
+                element={<NewCertification paths={certificationPaths} />}
+              />
+              <Route
+                path={pages.certification}
+                element={<CertificationDetail paths={certificationPaths} />}
+              />
+              <Route
+                path={pages.editCertification}
+                element={<EditCertification paths={certificationPaths} />}
+              />
+              <Route path={pages.courseCertificates} element={<CourseCertificates />} />
+              {/* #266 LevelPage renders its own header, like the course certificates page. */}
+              <Route path={pages.level} element={<LevelPage goal="Certifications and English" />} />
+              <Route
+                path={pages.settings}
+                element={
+                  <Page title="Settings" health={health}>
+                    <DataExport />
+                    <DataImport />
+                  </Page>
+                }
+              />
+              <Route path="*" element={<Navigate to={pages.today} replace />} />
+            </Routes>
+          </Suspense>
         </AppShell>
         <Toaster />
       </SignInGate>

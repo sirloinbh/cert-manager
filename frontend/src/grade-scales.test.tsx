@@ -1,11 +1,17 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 
 import { App } from './app';
 import type { Certification } from './certification-data';
 import type { ExamAttempt } from './exam-attempt-data';
 import type { GradeScale } from './grade-scale-data';
+import { preloadPages } from './pages';
 import { type FakeRequest, fakeRoutes, reply } from './test/fake-routes';
+
+// The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 const today = '2026-10-31';
 

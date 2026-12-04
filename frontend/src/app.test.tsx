@@ -1,7 +1,13 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { expect, test, vi } from 'vitest';
+import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
+import { preloadPages } from './pages';
+
+// The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
+beforeAll(async () => {
+  await preloadPages();
+}, 60_000);
 
 const json = (body: object, status = 200) =>
   Promise.resolve(new Response(JSON.stringify(body), { status }));
