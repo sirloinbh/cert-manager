@@ -3,6 +3,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
+import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { withApi } from './helpers.js';
 
 const url = process.env.TEST_DATABASE_URL;
@@ -64,3 +65,32 @@ test('a course certificate sent twice with one key is added once', { skip: !url 
     assert.equal(await count(), 2);
   });
 });
+
+// #1471 The purge deletes expired answers and keeps the live ones.
+test(
+  'purgeExpiredKeys deletes the expired answers and keeps the others',
+  { skip: !url },
+  async (t) => {
+    const pool = new Pool({ connectionString: url });
+    const mark = `purge-test-${Date.now()}`;
+    t.after(async () => {
+      await pool.query('DELETE FROM idempotency_keys WHERE key LIKE $1', [`${mark}%`]);
+      await pool.end();
+    });
+    await pool.query(
+      `INSERT INTO idempotency_keys (user_id, scope, key, request_hash, status, body, expires_at)
+     VALUES ('u', 'POST /x', $1, 'h', 201, '{}', now() - interval '1 hour'),
+            ('u', 'POST /x', $2, 'h', 201, '{}', now() + interval '1 hour')`,
+      [`${mark}-old`, `${mark}-new`],
+    );
+    await purgeExpiredKeys(pool);
+    const { rows } = await pool.query<{ key: string }>(
+      'SELECT key FROM idempotency_keys WHERE key LIKE $1',
+      [`${mark}%`],
+    );
+    assert.deepEqual(
+      rows.map((row) => row.key),
+      [`${mark}-new`],
+    );
+  },
+);
