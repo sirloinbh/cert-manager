@@ -1,0 +1,70 @@
+import { useNavigate, useParams } from 'react-router';
+
+import {
+  certificationApi,
+  type CertificationInput,
+  type CertificationPaths,
+} from '../certification-data';
+import { Notice } from '../components/ui/notice';
+import { PageHeader } from '../components/ui/page-header';
+import { SkeletonList } from '../components/ui/skeleton';
+import { toast } from '../components/ui/sonner';
+import { useCreateKey } from '../lib/create-key';
+import { useLoad } from '../use-load';
+import { FormFields } from './form';
+import { emptyForm, toForm } from './form-data';
+import { loadOne, notFoundText } from './shared-data';
+
+export function NewCertification({ paths }: { paths: CertificationPaths }) {
+  const navigate = useNavigate();
+  const key = useCreateKey();
+  const create = async (input: CertificationInput) => {
+    const { certification } = await certificationApi.create(
+      input,
+      key.headersFor('/api/certifications', input),
+    );
+    key.done();
+    toast.success(`Added the '${certification.name}' goal`);
+    void navigate(paths.detail(certification.id));
+  };
+  return (
+    <section aria-labelledby="page-title" className="flex flex-col gap-6">
+      <PageHeader backTo={{ to: paths.list, label: 'Certification list' }} title="Add goal" />
+      <FormFields initial={emptyForm} submitLabel="Add" cancelTo={paths.list} onSubmit={create} />
+    </section>
+  );
+}
+
+export function EditCertification({ paths }: { paths: CertificationPaths }) {
+  const { id = '' } = useParams();
+  const loaded = useLoad(id, loadOne);
+  const navigate = useNavigate();
+  const update = async (input: CertificationInput) => {
+    const { certification } = await certificationApi.update(Number(id), input);
+    toast.success('Saved');
+    void navigate(paths.detail(certification.id));
+  };
+  return (
+    <section aria-labelledby="page-title" className="flex flex-col gap-6">
+      <PageHeader
+        backTo={{
+          to: loaded.state === 'ok' ? paths.detail(loaded.data.certification.id) : paths.list,
+          label: loaded.state === 'ok' ? loaded.data.certification.name : 'Certification list',
+        }}
+        title="Edit goal"
+      />
+      {loaded.state === 'loading' ? <SkeletonList rows={4} /> : null}
+      {loaded.state === 'error' ? (
+        <Notice notice={{ kind: 'error', text: notFoundText(loaded.error) }} />
+      ) : null}
+      {loaded.state === 'ok' ? (
+        <FormFields
+          initial={toForm(loaded.data.certification)}
+          submitLabel="Save"
+          cancelTo={paths.detail(loaded.data.certification.id)}
+          onSubmit={update}
+        />
+      ) : null}
+    </section>
+  );
+}

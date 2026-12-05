@@ -1,0 +1,254 @@
+import { ClipboardCheck } from 'lucide-react';
+import { type MouseEvent, useId, useState } from 'react';
+
+import { type Certification } from '../certification-data';
+import { Badge } from '../components/ui/badge';
+import { Button } from '../components/ui/button';
+import { ConfirmDialog } from '../components/ui/confirm-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '../components/ui/dialog';
+import { EmptyState } from '../components/ui/empty-state';
+import { Notice } from '../components/ui/notice';
+import { SkeletonList } from '../components/ui/skeleton';
+import { toast } from '../components/ui/sonner';
+import {
+  currentAttempt,
+  type ExamAttempt,
+  examAttemptApi,
+  type ExamAttemptInput,
+  expiryState,
+  outcomeLabels,
+  reachedTarget,
+} from '../exam-attempt-data';
+import { type GradeScale } from '../grade-scale-data';
+import { GradeLadder } from '../grade-scales';
+import { RequestError } from '../lib/api';
+import { useCreateKey } from '../lib/create-key';
+import { formatDate } from '../lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
+import { errorText } from '../lib/use-notice';
+import { useReloading } from '../use-load';
+import { useSectionFocus } from '../use-section-focus';
+import { outcomeVariant, resultText } from './attempt-data';
+import { ExpiryLine } from './attempt-display';
+import { AttemptForm } from './attempt-form';
+
+const loadAttempts = (id: string) => examAttemptApi.list(Number(id));
+
+/** The section on a goal's detail page. Marking the goal passed is left to the page that owns the goal. */
+export function ExamAttempts({
+  certification,
+  gradeScale,
+  onMarkPassed,
+}: {
+  certification: Certification;
+  gradeScale: GradeScale | undefined;
+  onMarkPassed: () => Promise<unknown>;
+}) {
+  const { loaded, data, reload } = useReloading(String(certification.id), loadAttempts);
+  // The attempt stays while the dialog closes, so its title and form do not change as it fades out.
+  const [editing, setEditing] = useState<{ open: boolean; attempt: ExamAttempt | null }>({
+    open: false,
+    attempt: null,
+  });
+  const [saving, setSaving] = useState(false);
+  const key = useCreateKey();
+  const [askPassed, setAskPassed] = useState(false);
+  const titleId = useId();
+  const focus = useSectionFocus();
+  const openForm = (event: MouseEvent<HTMLElement>, attempt: ExamAttempt | null) => {
+    focus.remember(event);
+    setEditing({ open: true, attempt });
+  };
+
+  const save = async (attempt: ExamAttempt | null, input: ExamAttemptInput) => {
+    let saved: ExamAttempt;
+    setSaving(true);
+    try {
+      ({ attempt: saved } = attempt
+        ? await examAttemptApi.update(certification.id, attempt.id, input)
+        : await examAttemptApi.create(
+            certification.id,
+            input,
+            key.headersFor(`/api/certifications/${certification.id}/attempts`, input),
+          ));
+      key.done();
+    } finally {
+      setSaving(false);
+    }
+    setEditing({ open: false, attempt });
+    // What was saved shows even if reloading the list then fails.
+    reload((list) => ({
+      ...list,
+      attempts: [saved, ...list.attempts.filter((item) => item.id !== saved.id)].sort(
+        (a, b) => b.examDate.localeCompare(a.examDate) || b.id - a.id,
+      ),
+    }));
+    toast.success('Saved the exam attempt');
+    const newlyPassed = input.outcome === 'passed' && attempt?.outcome !== 'passed';
+    if (newlyPassed && certification.status !== 'passed') setAskPassed(true);
+  };
+
+  const remove = async (attempt: ExamAttempt) => {
+    try {
+      await examAttemptApi.remove(certification.id, attempt.id);
+    } catch (error) {
+      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
+      if (!(error instanceof RequestError && error.status === 404)) {
+        toast.error(errorText(error, 'Could not delete the attempt'));
+        throw error;
+      }
+    }
+    toast.success('Deleted the exam attempt');
+    focus.afterRemoval();
+    reload((list) => ({
+      ...list,
+      attempts: list.attempts.filter((item) => item.id !== attempt.id),
+    }));
+  };
+
+  const addButton = (
+    <Button variant="outline" onClick={(event) => openForm(event, null)}>
+      <AddIcon aria-hidden />
+      Add attempt
+    </Button>
+  );
+  const attempts = data?.attempts ?? [];
+  const current = currentAttempt(attempts);
+
+  return (
+    <section aria-labelledby={titleId} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={titleId} ref={focus.heading} tabIndex={-1} className="outline-none">
+          Exam attempts
+        </h2>
+        {attempts.length > 0 ? addButton : null}
+      </div>
+      {gradeScale ? (
+        <GradeLadder
+          scale={gradeScale}
+          target={certification.targetGrade}
+          latest={current?.grade ?? null}
+        />
+      ) : null}
+      {loaded.state === 'loading' && !data ? <SkeletonList rows={2} /> : null}
+      {loaded.state === 'error' ? (
+        <Notice
+          notice={{ kind: 'error', text: errorText(loaded.error, 'Could not load the attempts') }}
+        />
+      ) : null}
+      {data && attempts.length === 0 ? (
+        <EmptyState
+          className="break-keep"
+          icon={<ClipboardCheck />}
+          title="No exam attempts yet"
+          description="After you take an exam, record the score and result. For certifications with a validity period, the expiry date is tracked too."
+          action={addButton}
+        />
+      ) : null}
+      {attempts.length > 0 ? (
+        <ul className="flex flex-col gap-3">
+          {attempts.map((attempt) => {
+            const state = expiryState(attempt, certification.validityKind);
+            const result = resultText(attempt, gradeScale);
+            return (
+              <li
+                key={attempt.id}
+                className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground shadow-sm"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <time dateTime={attempt.examDate} className="font-semibold">
+                      {formatDate(attempt.examDate)}
+                    </time>
+                    <Badge variant={outcomeVariant[attempt.outcome]}>
+                      {outcomeLabels[attempt.outcome]}
+                    </Badge>
+                  </div>
+                  <div className="flex shrink-0 gap-1">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label={`Edit attempt on ${formatDate(attempt.examDate)}`}
+                      onClick={(event) => openForm(event, attempt)}
+                    >
+                      <EditIcon aria-hidden />
+                    </Button>
+                    <ConfirmDialog
+                      title="Delete this attempt?"
+                      description={`This deletes the exam attempt on ${formatDate(attempt.examDate)}. This cannot be undone.`}
+                      onConfirm={() => remove(attempt)}
+                      trigger={
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive"
+                          aria-label={`Delete attempt on ${formatDate(attempt.examDate)}`}
+                        >
+                          <DeleteIcon aria-hidden />
+                        </Button>
+                      }
+                    />
+                  </div>
+                </div>
+                {result ? (
+                  <p className="flex flex-wrap items-center gap-2 text-body">
+                    {result}
+                    {reachedTarget(attempt, certification, gradeScale) ? (
+                      <Badge variant="success">Goal reached</Badge>
+                    ) : null}
+                  </p>
+                ) : null}
+                {state !== null && attempt.id !== current?.id ? (
+                  <p className="text-body-sm text-muted-foreground">Newer attempt exists</p>
+                ) : null}
+                {state !== null && attempt.id === current?.id ? (
+                  <ExpiryLine attempt={attempt} state={state} />
+                ) : null}
+                {attempt.memo ? (
+                  <p className="text-body-sm break-keep whitespace-pre-wrap text-muted-foreground">
+                    {attempt.memo}
+                  </p>
+                ) : null}
+              </li>
+            );
+          })}
+        </ul>
+      ) : null}
+      <Dialog
+        open={editing.open}
+        // Closing during a save would lose its error and invite a duplicate.
+        onOpenChange={(open) => !saving && setEditing((current) => ({ ...current, open }))}
+      >
+        <DialogContent onCloseAutoFocus={focus.restore}>
+          <DialogHeader>
+            <DialogTitle>{editing.attempt ? 'Edit exam attempt' : 'Add exam attempt'}</DialogTitle>
+            <DialogDescription className="break-keep">{certification.name}</DialogDescription>
+          </DialogHeader>
+          <AttemptForm
+            certification={certification}
+            gradeScale={gradeScale}
+            attempt={editing.attempt}
+            onSubmit={(input) => save(editing.attempt, input)}
+          />
+        </DialogContent>
+      </Dialog>
+      <ConfirmDialog
+        open={askPassed}
+        onOpenChange={setAskPassed}
+        title="Change the goal status to Passed?"
+        description={`This changes the status of the '${certification.name}' goal to "Passed".`}
+        confirmLabel="Change"
+        cancelLabel="Keep as is"
+        destructive={false}
+        onConfirm={onMarkPassed}
+        returnFocusRef={focus.heading}
+      />
+    </section>
+  );
+}

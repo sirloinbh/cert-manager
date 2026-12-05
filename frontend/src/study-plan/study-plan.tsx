@@ -1,184 +1,48 @@
 import { ListChecks } from 'lucide-react';
-import { type FormEvent, type MouseEvent, useEffect, useId, useState } from 'react';
-import { Link } from 'react-router';
+import { type MouseEvent, useEffect, useId, useState } from 'react';
 
-import {
-  type Certification,
-  type CertificationPaths,
-  deadlineCountdown,
-  examCountdown,
-} from './certification-data';
-import { ProgressBar } from './components/progress-bar/progress-bar';
-import { Button } from './components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Checkbox } from './components/ui/checkbox';
-import { ConfirmDialog } from './components/ui/confirm-dialog';
+import { type Certification, examCountdown } from '../certification-data';
+import { Button } from '../components/ui/button';
+import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import {
   Dialog,
-  DialogClose,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
-} from './components/ui/dialog';
-import { EmptyState } from './components/ui/empty-state';
-import { Input } from './components/ui/input';
-import { Label } from './components/ui/label';
-import { Notice } from './components/ui/notice';
-import { SkeletonList } from './components/ui/skeleton';
-import { toast } from './components/ui/sonner';
-import { Spinner } from './components/ui/spinner';
-import { RequestError } from './lib/api';
-import { useCreateKey } from './lib/create-key';
-import { formatDate } from './lib/format';
-import { plural } from './lib/format';
-import { AddIcon, DeleteIcon, EditIcon } from './lib/icons';
-import { errorText, useNotice } from './lib/use-notice';
-import { cn } from './lib/utils';
+} from '../components/ui/dialog';
+import { EmptyState } from '../components/ui/empty-state';
+import { Notice } from '../components/ui/notice';
+import { SkeletonList } from '../components/ui/skeleton';
+import { toast } from '../components/ui/sonner';
+import { RequestError } from '../lib/api';
+import { useCreateKey } from '../lib/create-key';
+import { plural } from '../lib/format';
+import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
+import { errorText } from '../lib/use-notice';
 import {
-  isOverdue,
   periodText,
-  progress,
   type StudyPlan as Plan,
   studyPlanApi,
   type StudyStage,
   type StudyTask,
   withChoices,
-} from './study-plan-data';
-import { useLoad, useReloading } from './use-load';
-import { useSectionFocus } from './use-section-focus';
-
-// Screens for study plans (#33): the section on a goal's detail page and the dashboard card.
-
-function ProgressLine({ label, tasks }: { label: string; tasks: StudyTask[] }) {
-  const value = progress(tasks);
-  if (!value) return null;
-  return (
-    <ProgressBar
-      label={label}
-      value={value.percent}
-      valueText={`${value.done}/${value.total} · ${value.percent}%`}
-    />
-  );
-}
-
-type DateField = { key: string; label: string };
-
-/** The form for a stage or a task: a title and the dates each one has. */
-function ItemForm({
-  titleLabel,
-  title,
-  fields,
-  dates,
-  onSubmit,
-}: {
-  titleLabel: string;
-  title: string;
-  fields: DateField[];
-  dates: Record<string, string | null>;
-  onSubmit: (title: string, dates: Record<string, string | null>) => Promise<unknown>;
-}) {
-  const [text, setText] = useState(title);
-  const [values, setValues] = useState(dates);
-  const [pending, setPending] = useState(false);
-  const notice = useNotice();
-  const id = useId();
-
-  const submit = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    setPending(true);
-    notice.clear();
-    onSubmit(text, values).catch((error: unknown) => {
-      notice.error(error, 'Could not save');
-      setPending(false);
-    });
-  };
-
-  return (
-    <form onSubmit={submit} className="flex flex-col gap-4" aria-busy={pending || undefined}>
-      <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-title`}>{titleLabel}</Label>
-        <Input
-          id={`${id}-title`}
-          required
-          maxLength={200}
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        {fields.map((field) => (
-          <div key={field.key} className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-${field.key}`}>{field.label}</Label>
-            <Input
-              id={`${id}-${field.key}`}
-              type="date"
-              max="9999-12-31"
-              value={values[field.key] ?? ''}
-              onChange={(e) =>
-                setValues((current) => ({ ...current, [field.key]: e.target.value || null }))
-              }
-            />
-          </div>
-        ))}
-      </div>
-      <Notice notice={notice.notice} />
-      <DialogFooter>
-        <DialogClose asChild>
-          <Button type="button" variant="outline" disabled={pending}>
-            Cancel
-          </Button>
-        </DialogClose>
-        <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
-          {pending ? <Spinner size="sm" label="Saving" /> : null}
-          Save
-        </Button>
-      </DialogFooter>
-    </form>
-  );
-}
-
-type Target =
-  | { kind: 'stage'; stage: StudyStage | null }
-  | { kind: 'task'; stage: StudyStage; task: StudyTask | null };
-
-const stageFields: DateField[] = [
-  { key: 'startDate', label: 'Start date' },
-  { key: 'endDate', label: 'End date' },
-];
-const taskFields: DateField[] = [{ key: 'dueDate', label: 'Due date' }];
-
-const withoutTask = (id: number) => (plan: Plan) => ({
-  ...plan,
-  stages: plan.stages.map((stage) => ({
-    ...stage,
-    tasks: stage.tasks.filter((task) => task.id !== id),
-  })),
-});
-const withoutStage = (id: number) => (plan: Plan) => ({
-  ...plan,
-  stages: plan.stages.filter((stage) => stage.id !== id),
-});
-const withStage = (saved: Omit<StudyStage, 'tasks'>) => (plan: Plan) => ({
-  ...plan,
-  stages: plan.stages.some((stage) => stage.id === saved.id)
-    ? plan.stages.map((stage) => (stage.id === saved.id ? { ...stage, ...saved } : stage))
-    : [...plan.stages, { ...saved, tasks: [] }],
-});
-const withNewTask = (saved: StudyTask) => (plan: Plan) => ({
-  ...plan,
-  stages: plan.stages.map((stage) =>
-    stage.id === saved.stageId ? { ...stage, tasks: [...stage.tasks, saved] } : stage,
-  ),
-});
-const withTask = (saved: StudyTask) => (plan: Plan) => ({
-  ...plan,
-  stages: plan.stages.map((stage) => ({
-    ...stage,
-    tasks: stage.tasks.map((task) => (task.id === saved.id ? saved : task)),
-  })),
-});
+} from '../study-plan-data';
+import { useReloading } from '../use-load';
+import { useSectionFocus } from '../use-section-focus';
+import { ItemForm, ProgressLine } from './item-form';
+import {
+  dialogTitle,
+  stageFields,
+  Target,
+  taskFields,
+  withNewTask,
+  withoutStage,
+  withoutTask,
+  withStage,
+  withTask,
+} from './plan-edits';
+import { TaskRow } from './task-row';
 
 const loadPlan = (id: string) => studyPlanApi.plan(Number(id));
 
@@ -450,149 +314,5 @@ export function StudyPlan({
         </DialogContent>
       </Dialog>
     </section>
-  );
-}
-
-function dialogTitle(target: Target) {
-  if (target.kind === 'stage') return target.stage ? 'Edit stage' : 'Add stage';
-  return target.task ? 'Edit task' : 'Add task';
-}
-
-function TaskRow({
-  task,
-  busy,
-  onCheck,
-  onEdit,
-  onRemove,
-}: {
-  task: StudyTask;
-  busy: boolean;
-  onCheck: (completed: boolean) => void;
-  onEdit: (event: MouseEvent<HTMLElement>) => void;
-  onRemove: () => Promise<unknown>;
-}) {
-  const id = useId();
-  const done = task.completedAt !== null;
-  return (
-    <li className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0">
-      <div className="flex min-w-0 items-start gap-3">
-        <Checkbox
-          id={id}
-          className={cn('mt-1', busy && 'opacity-60')}
-          checked={done}
-          aria-busy={busy || undefined}
-          aria-disabled={busy || undefined}
-          onCheckedChange={(next) => onCheck(next === true)}
-        />
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label
-            htmlFor={id}
-            className={cn(
-              'text-body leading-normal font-normal wrap-anywhere break-keep',
-              done && 'text-muted-foreground line-through',
-            )}
-          >
-            {task.title}
-          </Label>
-          {task.dueDate !== null && task.daysUntilDue !== null ? (
-            <p className="text-caption text-muted-foreground">
-              <time dateTime={task.dueDate}>{formatDate(task.dueDate)}</time>
-              {done ? null : (
-                <span className={cn(isOverdue(task) && 'font-medium text-destructive')}>
-                  {' · '}
-                  {deadlineCountdown(task.daysUntilDue)}
-                </span>
-              )}
-            </p>
-          ) : null}
-        </div>
-      </div>
-      <div className="flex shrink-0 gap-1">
-        <Button variant="ghost" size="icon" aria-label={`Edit ${task.title}`} onClick={onEdit}>
-          <EditIcon aria-hidden />
-        </Button>
-        <ConfirmDialog
-          title="Delete this task?"
-          description={
-            <span className="wrap-anywhere break-keep">
-              {`This deletes '${task.title}'. This cannot be undone.`}
-            </span>
-          }
-          onConfirm={onRemove}
-          trigger={
-            <Button
-              variant="ghost"
-              size="icon"
-              className="text-destructive"
-              aria-label={`Delete ${task.title}`}
-            >
-              <DeleteIcon aria-hidden />
-            </Button>
-          }
-        />
-      </div>
-    </li>
-  );
-}
-
-const loadToday = () => studyPlanApi.today();
-
-/** Dashboard card: unfinished tasks due today or earlier. */
-export function TodayTasks({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('today', loadToday);
-  const tasks = loaded.state === 'ok' ? loaded.data.tasks : [];
-  return (
-    <Card>
-      <CardHeader>
-        <CardTitle asHeading="h2" className="text-body">
-          Today’s tasks
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {loaded.state === 'loading' ? <SkeletonList rows={2} /> : null}
-        {loaded.state === 'error' ? (
-          <Notice
-            notice={{ kind: 'error', text: errorText(loaded.error, 'Could not load the tasks') }}
-          />
-        ) : null}
-        {loaded.state === 'ok' && tasks.length === 0 ? (
-          <p className="text-body-sm break-keep text-muted-foreground">
-            No tasks for today. Set a due date on a task in a study plan and it shows up here.
-          </p>
-        ) : null}
-        {tasks.length > 0 ? (
-          <ul className="flex flex-col divide-y">
-            {tasks.map((task) => (
-              <li
-                key={task.id}
-                className="flex items-center justify-between gap-3 py-2 first:pt-0 last:pb-0"
-              >
-                <div className="flex min-w-0 flex-col">
-                  <Link
-                    to={paths.detail(task.certificationId)}
-                    className="truncate font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                  >
-                    {task.title}
-                  </Link>
-                  <span className="truncate text-caption text-muted-foreground">
-                    {task.certificationName}
-                  </span>
-                </div>
-                {task.daysUntilDue === null ? null : (
-                  <strong
-                    className={cn(
-                      'shrink-0 text-body-sm font-semibold',
-                      isOverdue(task) && 'text-destructive',
-                    )}
-                  >
-                    {deadlineCountdown(task.daysUntilDue)}
-                  </strong>
-                )}
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </CardContent>
-    </Card>
   );
 }
