@@ -20,8 +20,9 @@ import { Notice } from '../components/ui/notice';
 import { Spinner } from '../components/ui/spinner';
 import { Textarea } from '../components/ui/textarea';
 import { useNotice } from '../lib/use-notice';
+import { queryKeys } from '../query-keys';
+import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
-import { useLoad } from '../use-load';
 import { FormState, toInput } from './form-data';
 import { loadList } from './shared-data';
 
@@ -44,7 +45,7 @@ export function FormFields({
   const scale = scales.find((item) => item.key === form.gradeScale);
   // Issuers already used, most used first, so a repeated issuer is picked instead of typed (#219).
   // Without the list (still loading or failed) the field is plain text.
-  const goals = useLoad('all', loadList);
+  const goals = useData(queryKeys.goals, loadList);
   const issuers = goals.state === 'ok' ? usedIssuers(goals.data.certifications) : [];
   const set =
     <K extends keyof FormState>(key: K) =>

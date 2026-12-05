@@ -17,14 +17,15 @@ import { SegmentedControl } from '../components/ui/segmented-control';
 import { SkeletonList } from '../components/ui/skeleton';
 import { AddIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
+import { queryKeys } from '../query-keys';
+import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
-import { useLoad } from '../use-load';
 import { ExamDate, StatusBadge, ToEarnDetails } from './shared';
 import { goalSummary, loadList, loadProgress } from './shared-data';
 
 export function CertificationList({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('all', loadList);
-  const progressLoaded = useLoad('progress', loadProgress);
+  const loaded = useData(queryKeys.goals, loadList);
+  const progressLoaded = useData(queryKeys.taskProgress, loadProgress);
   const { scales } = useGradeScales();
   const [params, setParams] = useSearchParams();
   const view = asCertificationView(params.get('view'));

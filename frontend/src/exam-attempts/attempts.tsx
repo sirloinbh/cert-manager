@@ -32,7 +32,8 @@ import { useCreateKey } from '../lib/create-key';
 import { formatDate } from '../lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
-import { useReloading } from '../use-load';
+import { queryKeys } from '../query-keys';
+import { useEditableData } from '../use-data';
 import { useSectionFocus } from '../use-section-focus';
 import { outcomeVariant, resultText } from './attempt-data';
 import { ExpiryLine } from './attempt-display';
@@ -50,7 +51,11 @@ export function ExamAttempts({
   gradeScale: GradeScale | undefined;
   onMarkPassed: () => Promise<unknown>;
 }) {
-  const { loaded, data, reload } = useReloading(String(certification.id), loadAttempts);
+  const { loaded, data, reload } = useEditableData(
+    queryKeys.attempts(certification.id),
+    () => loadAttempts(String(certification.id)),
+    [queryKeys.latestAttempts],
+  );
   // The attempt stays while the dialog closes, so its title and form do not change as it fades out.
   const [editing, setEditing] = useState<{ open: boolean; attempt: ExamAttempt | null }>({
     open: false,

@@ -20,6 +20,7 @@ import { useCreateKey } from '../lib/create-key';
 import { plural } from '../lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
+import { queryKeys } from '../query-keys';
 import {
   periodText,
   type StudyPlan as Plan,
@@ -28,7 +29,7 @@ import {
   type StudyTask,
   withChoices,
 } from '../study-plan-data';
-import { useReloading } from '../use-load';
+import { useEditableData } from '../use-data';
 import { useSectionFocus } from '../use-section-focus';
 import { ItemForm, ProgressLine } from './item-form';
 import {
@@ -55,7 +56,11 @@ export function StudyPlan({
   /** Called with the plan as shown, each time it changes, so the page can show the study pace (#212). */
   onPlanChange?: (stages: StudyStage[] | undefined) => void;
 }) {
-  const { loaded, data, reload } = useReloading(String(certification.id), loadPlan);
+  const { loaded, data, reload } = useEditableData(
+    queryKeys.plan(certification.id),
+    () => loadPlan(String(certification.id)),
+    [queryKeys.tasks],
+  );
   const shownStages = data?.stages;
   useEffect(() => onPlanChange?.(shownStages), [onPlanChange, shownStages]);
   // The target stays while the dialog closes, so its title and form do not change as it fades out.

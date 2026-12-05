@@ -20,7 +20,8 @@ import { plural } from './lib/format';
 import { ConfirmIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
-import { useReloading } from './use-load';
+import { queryKeys } from './query-keys';
+import { useEditableData } from './use-data';
 import { alertCount, type UserAction, userActionApi } from './user-action-data';
 
 // Alerts for things the user must do outside the app (#60): the bell in the top bar and its panel.
@@ -90,7 +91,7 @@ function ActionItem({
 
 /** Goes in the top bar. The bell shows how many things are waiting; the panel lists them. */
 export function UserActionAlerts() {
-  const { loaded, data, reload } = useReloading('all', loadActions);
+  const { loaded, data, reload } = useEditableData(queryKeys.userActions, loadActions);
   const [open, setOpen] = useState(false);
   const [pendingId, setPendingId] = useState<number>();
   const title = useRef<HTMLHeadingElement>(null);
