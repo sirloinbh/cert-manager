@@ -1,14 +1,54 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { DataExport, DataImport } from './data-transfer';
 import { fakeRoutes, reply } from './test/fake-routes';
 
-test('the export button points at the export endpoint and downloads the file', () => {
-  render(<DataExport />);
-  const button = screen.getByRole('link', { name: 'Export data (JSON)' });
-  expect(button.getAttribute('href')).toBe('/api/data-transfer/export');
-  expect(button.hasAttribute('download')).toBe(true);
+describe('export', () => {
+  const downloaded: { name: string; text: string }[] = [];
+  beforeEach(() => {
+    downloaded.length = 0;
+    const create = vi.fn((blob: Blob) => {
+      void blob.text().then((text) => downloaded.push({ name: '', text }));
+      return 'blob:backup';
+    });
+    Object.assign(URL, { createObjectURL: create, revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  test('downloads the backup and says how many files it carries', async () => {
+    const backup = { version: 2, tables: {}, files: { included: 2, missing: [] } };
+    fakeRoutes([['GET', '/api/data-transfer/export', () => reply(200, backup)]]);
+    render(<DataExport />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export data (JSON)' }));
+    expect(await screen.findByText('Backup downloaded. 2 files included.')).toBeTruthy();
+    await waitFor(() => expect(downloaded).toHaveLength(1));
+    expect(JSON.parse(downloaded[0].text)).toEqual(backup);
+  });
+
+  test('lists the files that could not be included', async () => {
+    const files = {
+      included: 1,
+      missing: [{ id: 2, title: 'Docker', reason: 'The file is not in storage' }],
+    };
+    fakeRoutes([['GET', '/api/data-transfer/export', () => reply(200, { version: 2, files })]]);
+    render(<DataExport />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export data (JSON)' }));
+    expect(
+      await screen.findByText(
+        'Backup downloaded. 1 file included. Could not include 1 file: "Docker" (The file is not in storage).',
+      ),
+    ).toBeTruthy();
+  });
+
+  test('a failed export shows the reason and downloads nothing', async () => {
+    fakeRoutes([['GET', '/api/data-transfer/export', () => reply(500, { error: 'Server error' })]]);
+    render(<DataExport />);
+    fireEvent.click(screen.getByRole('button', { name: 'Export data (JSON)' }));
+    expect(await screen.findByText('Server error')).toBeTruthy();
+    expect(downloaded).toHaveLength(0);
+  });
 });
 
 test('there is one CSV link for each included table', () => {
@@ -60,6 +100,30 @@ describe('import', () => {
     expect(await screen.findByText('Added 2 rows, skipped 1 that already existed.')).toBeTruthy();
     expect(sent).toHaveLength(1);
     expect(sent[0].body).toEqual(backup);
+  });
+
+  test('says how many files were restored and which could not be', async () => {
+    const files = {
+      restored: 1,
+      failed: [{ title: 'Docker', reason: 'File storage is not set up' }],
+    };
+    fakeRoutes([
+      ['POST', '/api/data-transfer/import', () => reply(200, { result: { ...result, files } })],
+    ]);
+    render(<DataImport />);
+    const withFiles = {
+      ...backup,
+      tables: { ...backup.tables, courseCertificates: [{ file: 'AAAA' }] },
+    };
+    pick(JSON.stringify(withFiles));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/1 uploaded file is restored/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    expect(
+      await screen.findByText(
+        'Added 2 rows, skipped 1 that already existed. 1 file restored. Could not restore 1 file: "Docker" (File storage is not set up).',
+      ),
+    ).toBeTruthy();
   });
 
   test('says what happened to the Level plan and results', async () => {

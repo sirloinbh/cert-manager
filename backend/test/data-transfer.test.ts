@@ -129,3 +129,110 @@ test('an unknown table answers 404 with an English message', async () => {
     assert.equal(typeof data.error, 'string');
   });
 });
+
+// #283 The uploaded course certificate files travel in the JSON export.
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+const certificate = (id: number, fileKey: string | null) => ({
+  id,
+  title: `Course ${id}`,
+  provider: '',
+  courseUrl: '',
+  credentialUrl: '',
+  completedOn: '2027-02-01',
+  hours: null,
+  memo: '',
+  fileType: fileKey ? 'image/png' : null,
+  fileKey,
+  createdAt: new Date('2027-01-01T00:00:00Z'),
+  updatedAt: new Date('2027-01-01T00:00:00Z'),
+});
+
+test('the JSON export carries each file as base64 and lists the ones it could not read', async () => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  await storage.put('k1', png, 'image/png');
+  const { pool } = fakePool({
+    courseCertificates: [certificate(1, 'k1'), certificate(2, 'gone'), certificate(3, null)],
+  });
+  await withApi(
+    pool,
+    async (call) => {
+      const { data } = await call('/api/data-transfer/export');
+      const rows = (data.tables as Record<string, Record<string, unknown>[]>).courseCertificates!;
+      assert.equal(rows[0]!.file, png.toString('base64'));
+      assert.equal(rows[0]!.fileType, 'image/png');
+      assert.ok(
+        rows.every((row) => !('fileKey' in row)),
+        'the storage key never leaves',
+      );
+      assert.equal(rows[1]!.file, undefined);
+      assert.equal(rows[2]!.file, undefined);
+      assert.deepEqual(data.files, {
+        included: 1,
+        missing: [{ id: 2, title: 'Course 2', reason: 'The file is not in storage' }],
+      });
+    },
+    { today, storage },
+  );
+});
+
+test('without file storage every file is listed as missing instead of failing the export', async () => {
+  const { pool } = fakePool({ courseCertificates: [certificate(1, 'k1')] });
+  await withApi(
+    pool,
+    async (call) => {
+      const { status, data } = await call('/api/data-transfer/export');
+      assert.equal(status, 200);
+      assert.deepEqual(data.files, {
+        included: 0,
+        missing: [{ id: 1, title: 'Course 1', reason: 'File storage is not set up' }],
+      });
+    },
+    { today },
+  );
+});
+
+test('a storage error on one file leaves that file out and keeps the rest', async () => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  await storage.put('k2', png, 'image/png');
+  const broken = {
+    ...storage,
+    get: (key: string) => (key === 'k1' ? Promise.reject(new Error('boom')) : storage.get(key)),
+  };
+  const { pool } = fakePool({
+    courseCertificates: [certificate(1, 'k1'), certificate(2, 'k2')],
+  });
+  await withApi(
+    pool,
+    async (call) => {
+      const { data } = await call('/api/data-transfer/export');
+      assert.deepEqual(data.files, {
+        included: 1,
+        missing: [{ id: 1, title: 'Course 1', reason: 'The file could not be read from storage' }],
+      });
+    },
+    { today, storage: broken },
+  );
+});
+
+test('the CSV export does not read the files', async () => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  let reads = 0;
+  const counting = { ...storage, get: (key: string) => (reads++, storage.get(key)) };
+  const { pool } = fakePool({ courseCertificates: [certificate(1, 'k1')] });
+  const server = createServer(createApp(pool, { today, storage: counting }));
+  const port = await listenLocally(server);
+  try {
+    const response = await fetch(
+      `http://127.0.0.1:${port}/api/data-transfer/export/courseCertificates`,
+    );
+    const text = await response.text();
+    assert.match(text.split('\r\n')[0]!, /fileType/);
+    assert.doesNotMatch(text, /fileKey|k1/);
+    assert.equal(reads, 0);
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});

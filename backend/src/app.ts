@@ -64,7 +64,7 @@ export function createApp(
   registerStudyPlanRoutes(app, pool, today);
   registerUserActionRoutes(app, pool, today);
   registerSearchRoutes(app, pool);
-  registerDataTransferRoutes(app, pool, today);
+  registerDataTransferRoutes(app, pool, today, options.storage);
   // #266: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed call

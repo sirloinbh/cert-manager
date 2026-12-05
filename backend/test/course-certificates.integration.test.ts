@@ -158,3 +158,77 @@ test(
     assert.equal(storage.keys().length, 0);
   },
 );
+
+// #283 Requires the same test DB. The backup carries the file; a restore puts it back under a new key.
+test('a backup carries a certificate file and a restore returns it', { skip: !url }, async (t) => {
+  const { createServer } = await import('node:http');
+  const { createApp } = await import('../src/app.js');
+  const { listenLocally } = await import('./helpers.js');
+  const { memoryStorage } = await import('../src/storage.js');
+  const pool = new Pool({ connectionString: url });
+  const mark = '#283 backup';
+  t.after(async () => {
+    await pool.query('DELETE FROM course_certificates WHERE title LIKE $1', [`${mark}%`]);
+    await pool.end();
+  });
+  const storage = memoryStorage();
+  const server = createServer(createApp(pool, { storage }));
+  const port = await listenLocally(server);
+  t.after(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  const api = `http://127.0.0.1:${port}/api`;
+
+  const created = await fetch(`${api}/course-certificates`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: `${mark} one`, completedOn: '2027-03-01' }),
+  });
+  const id = ((await created.json()) as { courseCertificate: { id: number } }).courseCertificate.id;
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 8, 9]);
+  const upload = await fetch(`${api}/course-certificates/${id}/file`, {
+    method: 'PUT',
+    headers: { 'content-type': 'image/png' },
+    body: png,
+  });
+  assert.equal(upload.status, 200);
+
+  const exported = (await (await fetch(`${api}/data-transfer/export`)).json()) as {
+    version: number;
+    tables: { courseCertificates: { title: string; file?: string }[] };
+    files: { included: number };
+  };
+  assert.equal(exported.version, 2);
+  assert.ok(exported.files.included >= 1);
+  const mine = exported.tables.courseCertificates.filter((row) => row.title.startsWith(mark));
+  assert.equal(mine[0]?.file, Buffer.from(png).toString('base64'));
+
+  assert.equal((await fetch(`${api}/course-certificates/${id}`, { method: 'DELETE' })).status, 204);
+  assert.equal(storage.keys().length, 0);
+
+  const restored = await fetch(`${api}/data-transfer/import`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      version: exported.version,
+      exportedAt: new Date().toISOString(),
+      tables: {
+        certifications: [],
+        examAttempts: [],
+        studyStages: [],
+        studyTasks: [],
+        userActions: [],
+        courseCertificates: mine,
+      },
+    }),
+  });
+  assert.equal(restored.status, 200);
+  const { result } = (await restored.json()) as { result: { files: { restored: number } } };
+  assert.equal(result.files.restored, 1);
+
+  const listed = (await (await fetch(`${api}/course-certificates`)).json()) as {
+    courseCertificates: { id: number; title: string; fileType: string | null }[];
+  };
+  const back = listed.courseCertificates.find((item) => item.title === `${mark} one`)!;
+  assert.equal(back.fileType, 'image/png');
+  const download = await fetch(`${api}/course-certificates/${back.id}/file`);
+  assert.deepEqual(new Uint8Array(await download.arrayBuffer()), png);
+});

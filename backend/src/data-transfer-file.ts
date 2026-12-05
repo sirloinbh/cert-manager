@@ -1,8 +1,12 @@
 import { z } from 'zod/v4';
 
-import { exportVersion } from './data-transfer.js';
+import { readableVersions } from './data-transfer.js';
 import { certificationInput } from './routes/certifications.js';
-import { courseCertificateInput } from './routes/course-certificates.js';
+import {
+  courseCertificateInput,
+  fileSignatures,
+  maxFileBytes,
+} from './routes/course-certificates.js';
 import { attemptInput } from './routes/exam-attempts.js';
 import { stageInput, taskInput } from './routes/study-plans.js';
 import { actionInput } from './routes/user-actions.js';
@@ -35,15 +39,34 @@ const examAttempt = attemptInput.safeExtend({
 const studyStage = stageInput.safeExtend({ ...row, certificationId: id, position });
 const studyTask = taskInput.safeExtend({ ...row, stageId: id, position, completedAt });
 const userAction = actionInput.safeExtend({ ...row, completedAt });
-const courseCertificate = courseCertificateInput.safeExtend(row);
+// #283 Version 2 carries the uploaded file beside its row, as base64. A row that names a type but has no file (the
+// export could not read it) is still a valid row; it just comes back without a file.
+const courseCertificate = courseCertificateInput
+  .safeExtend({
+    ...row,
+    fileType: z.string().nullable().default(null),
+    file: z.base64({ error: 'The file must be base64 text' }).nullable().default(null),
+  })
+  .superRefine((item, ctx) => {
+    if (item.file === null) return;
+    const bytes = Buffer.from(item.file, 'base64');
+    const signature = item.fileType ? fileSignatures[item.fileType] : undefined;
+    const problem = (path: string, message: string) =>
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    if (!signature) problem('fileType', 'The file must be a PNG, JPEG or PDF');
+    else if (bytes.length === 0) problem('file', 'The file is empty');
+    else if (bytes.length > maxFileBytes) problem('file', 'The file is larger than 5 MB');
+    else if (!signature.every((byte, index) => bytes[index] === byte))
+      problem('file', 'The file content does not match its type');
+  });
 
 export type ImportFile = z.infer<typeof importFile>;
 
 export const importFile = z
   .object(
     {
-      version: z.literal(exportVersion, {
-        error: `This file has an unsupported version; this app reads version ${exportVersion}`,
+      version: z.literal([...readableVersions], {
+        error: `This file has an unsupported version; this app reads versions ${readableVersions.join(' and ')}`,
       }),
       exportedAt: stamp('Export time'),
       // The Level menu data; a file without it leaves the Level menu unchanged.

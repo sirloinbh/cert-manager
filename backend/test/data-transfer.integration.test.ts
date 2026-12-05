@@ -59,7 +59,7 @@ test(
       const { status, data } = await call('/api/data-transfer/export');
       assert.equal(status, 200);
       const file = data as unknown as Exported;
-      assert.equal(file.version, 1);
+      assert.equal(file.version, 2);
 
       // Every row of each table is in the file, with dates as YYYY-MM-DD.
       for (const [name, table] of [
