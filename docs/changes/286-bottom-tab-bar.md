@@ -18,9 +18,11 @@ On a phone the six-item menu sat behind a button. Today, Certifications and Dash
 
 - `frontend/src/components/bottom-tab-bar/bottom-tab-bar.test.tsx` (4 tests): tabs and More button, current tab and child routes, More marked for a hidden page, sheet opens/marks current/closes after choosing.
 - `e2e/bottom-tab-bar.spec.ts`: 390x844 bar at the bottom + aria-current + More sheet; 1440x900 sidebar with six links and no bar. Not run locally (no PostgreSQL on this Mac); it runs in CI if the e2e job covers it.
-- Ran: `npm run test -w frontend -- src/components/bottom-tab-bar src/app.test.tsx`, `npm run typecheck`, `npm run lint`; full `npm run check` result is in the PR.
+- Ran: `npm run test -w frontend -- src/components/bottom-tab-bar src/app.test.tsx`, `npm run typecheck`, `npm run lint`; `npm run check` passed (format, lint, contract, typecheck, tests, skills, build).
 
 ## Limits
 
+- The spacer sits after `AppShell` (a managed file), so a short page can scroll by the bar's height on a phone. Fixing it needs a change to the central AppShell template.
+- The toast area (lane-1's `sonner`) may overlap the bar at the bottom; check it when #292 lands.
 - No browser screenshot was taken at 390 px; layout is verified by the e2e spec in CI only.
 - A navigation-rail variant for tablet width was not added; the existing sidebar covers md and up.
