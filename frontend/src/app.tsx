@@ -38,7 +38,7 @@ import {
 } from './pages';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
-import { TodayTasks } from './study-plan';
+import { TodayTasks } from './study-plan/today-tasks';
 import { UserActionAlerts } from './user-actions';
 
 // Every page URL lives here (central docs/directory-rules.md, docs/design/scope-and-data-model.md section 3).
