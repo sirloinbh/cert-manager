@@ -5,10 +5,10 @@ import { NavLink, useLocation } from 'react-router';
 import { ICON_SIZE } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import type { NavItem } from '../layout/app-shell';
-import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '../ui/drawer';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '../ui/sheet';
 
 // The phone's main navigation (#286): the primary pages as tabs fixed at the bottom, and a More tab that opens the
-// other pages in a bottom sheet. From md (768px) the AppShell sidebar takes over and this bar is hidden.
+// other pages in a bottom sheet (Sheet, side="bottom"). From md (768px) the AppShell sidebar takes over and this bar is hidden.
 // The bar sits outside AppShell, so the page gets `BottomTabBarSpacer` to keep its last lines clear of the bar.
 
 const tabClass =
@@ -80,13 +80,13 @@ function BottomTabBar({
           </li>
         </ul>
       </nav>
-      <Drawer open={open} onOpenChange={setOpen}>
-        <DrawerContent>
-          <DrawerHeader>
-            <DrawerTitle>{moreLabel}</DrawerTitle>
-            <DrawerDescription className="sr-only">More pages</DrawerDescription>
-          </DrawerHeader>
-          <nav aria-label="More pages" className="overflow-y-auto pb-2">
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="bottom" className="max-h-[80dvh] overflow-y-auto rounded-t-lg">
+          <SheetHeader>
+            <SheetTitle>{moreLabel}</SheetTitle>
+            <SheetDescription className="sr-only">More pages</SheetDescription>
+          </SheetHeader>
+          <nav aria-label="More pages" className="pb-2">
             <ul className="flex flex-col gap-1 px-2">
               {more.map((item) => (
                 <li key={item.to}>
@@ -105,8 +105,8 @@ function BottomTabBar({
               ))}
             </ul>
           </nav>
-        </DrawerContent>
-      </Drawer>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }
