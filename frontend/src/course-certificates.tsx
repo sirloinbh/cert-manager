@@ -37,7 +37,8 @@ import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
-import { useReloading } from './use-load';
+import { queryKeys } from './query-keys';
+import { useEditableData } from './use-data';
 import { useSectionFocus } from './use-section-focus';
 
 /** What the owner chose for the file: nothing, a new one, or to remove the current one. */
@@ -213,7 +214,7 @@ const load = () => courseCertificateApi.list();
 
 /** #237 The Course certificates page: a gallery of completion certificates, newest first. */
 export function CourseCertificates() {
-  const { loaded, data, reload } = useReloading('all', load);
+  const { loaded, data, reload } = useEditableData(queryKeys.courseCertificates, load);
   const [editing, setEditing] = useState<{ open: boolean; record: CourseCertificate | null }>({
     open: false,
     record: null,

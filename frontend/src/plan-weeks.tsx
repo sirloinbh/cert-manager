@@ -11,8 +11,9 @@ import { formatDate } from './lib/format';
 import { plural } from './lib/format';
 import { ConfirmIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
+import { queryKeys } from './query-keys';
 import { studyPlanApi } from './study-plan-data';
-import { useLoad } from './use-load';
+import { useData } from './use-data';
 import { upcomingWeeks, weekTitle } from './week-range';
 
 const weekCount = 12;
@@ -30,11 +31,10 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
   const thisWeek = weekStart(today);
   const [start, setStart] = useState(thisWeek);
   const days = weekDays(start);
-  const tasks = useLoad(`${days[0]}/${days[6]}`, (key) => {
-    const [from, to] = key.split('/');
-    return studyPlanApi.range(from, to);
-  });
-  const goals = useLoad('all', loadGoals);
+  const tasks = useData(queryKeys.taskRange(days[0], days[6]), () =>
+    studyPlanApi.range(days[0], days[6]),
+  );
+  const goals = useData(queryKeys.goals, loadGoals);
   const failed = tasks.state === 'error' || goals.state === 'error';
   const ready = tasks.state === 'ok' && goals.state === 'ok';
   const exams =
@@ -138,11 +138,8 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
 export function Weeks({ today }: { today: string }) {
   const first = weekStart(today);
   const last = addDays(first, 7 * weekCount - 1);
-  const tasks = useLoad(`${first}/${last}`, (key) => {
-    const [from, to] = key.split('/');
-    return studyPlanApi.range(from, to);
-  });
-  const goals = useLoad('all', loadGoals);
+  const tasks = useData(queryKeys.taskRange(first, last), () => studyPlanApi.range(first, last));
+  const goals = useData(queryKeys.goals, loadGoals);
   const failed = tasks.state === 'error' || goals.state === 'error';
   const weeks =
     tasks.state === 'ok' && goals.state === 'ok'
@@ -206,7 +203,7 @@ const loadProgress = () => studyPlanApi.progress();
 
 // The dashboard card (#217): how many study tasks of each goal are done.
 export function PlanProgress({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('progress', loadProgress);
+  const loaded = useData(queryKeys.taskProgress, loadProgress);
   const goals = loaded.state === 'ok' ? loaded.data.goals : [];
   return (
     <Card>

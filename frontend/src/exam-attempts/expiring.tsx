@@ -7,14 +7,15 @@ import { SkeletonList } from '../components/ui/skeleton';
 import { examAttemptApi, expiringSoon, expiryState } from '../exam-attempt-data';
 import { formatDate } from '../lib/format';
 import { errorText } from '../lib/use-notice';
-import { useLoad } from '../use-load';
+import { queryKeys } from '../query-keys';
+import { useData } from '../use-data';
 import { ExpiryBadge } from './attempt-display';
 
 const loadLatest = () => examAttemptApi.latest();
 
 /** Dashboard card: goals whose newest result has expired or expires within 90 days. */
 export function ExpiringCertifications({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('latest', loadLatest);
+  const loaded = useData(queryKeys.latestAttempts, loadLatest);
   const attempts = loaded.state === 'ok' ? expiringSoon(loaded.data.attempts) : [];
   return (
     <Card>

@@ -6,12 +6,13 @@ import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { formatDate } from '../lib/format';
 import { errorText } from '../lib/use-notice';
-import { useLoad } from '../use-load';
+import { queryKeys } from '../query-keys';
+import { useData } from '../use-data';
 import { loadList } from './shared-data';
 
 /** Dashboard card: the nearest target exams that are still ahead. */
 export function UpcomingExams({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('all', loadList);
+  const loaded = useData(queryKeys.goals, loadList);
   const exams = loaded.state === 'ok' ? upcomingExams(loaded.data.certifications) : [];
   return (
     <Card>

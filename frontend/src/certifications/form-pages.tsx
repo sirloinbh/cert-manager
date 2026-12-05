@@ -10,13 +10,15 @@ import { PageHeader } from '../components/ui/page-header';
 import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
 import { useCreateKey } from '../lib/create-key';
-import { useLoad } from '../use-load';
+import { queryKeys } from '../query-keys';
+import { useData, useInvalidate } from '../use-data';
 import { FormFields } from './form';
 import { emptyForm, toForm } from './form-data';
 import { loadOne, notFoundText } from './shared-data';
 
 export function NewCertification({ paths }: { paths: CertificationPaths }) {
   const navigate = useNavigate();
+  const invalidate = useInvalidate();
   const key = useCreateKey();
   const create = async (input: CertificationInput) => {
     const { certification } = await certificationApi.create(
@@ -24,6 +26,7 @@ export function NewCertification({ paths }: { paths: CertificationPaths }) {
       key.headersFor('/api/certifications', input),
     );
     key.done();
+    void invalidate(queryKeys.goals);
     toast.success(`Added the '${certification.name}' goal`);
     void navigate(paths.detail(certification.id));
   };
@@ -37,10 +40,12 @@ export function NewCertification({ paths }: { paths: CertificationPaths }) {
 
 export function EditCertification({ paths }: { paths: CertificationPaths }) {
   const { id = '' } = useParams();
-  const loaded = useLoad(id, loadOne);
+  const loaded = useData(queryKeys.goal(id), () => loadOne(id));
   const navigate = useNavigate();
+  const invalidate = useInvalidate();
   const update = async (input: CertificationInput) => {
     const { certification } = await certificationApi.update(Number(id), input);
+    void invalidate(queryKeys.goals, queryKeys.tasks);
     toast.success('Saved');
     void navigate(paths.detail(certification.id));
   };

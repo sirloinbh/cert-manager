@@ -6,14 +6,15 @@ import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { errorText } from '../lib/use-notice';
 import { cn } from '../lib/utils';
+import { queryKeys } from '../query-keys';
 import { isOverdue, studyPlanApi } from '../study-plan-data';
-import { useLoad } from '../use-load';
+import { useData } from '../use-data';
 
 const loadToday = () => studyPlanApi.today();
 
 /** Dashboard card: unfinished tasks due today or earlier. */
 export function TodayTasks({ paths }: { paths: CertificationPaths }) {
-  const loaded = useLoad('today', loadToday);
+  const loaded = useData(queryKeys.todayTasks, loadToday);
   const tasks = loaded.state === 'ok' ? loaded.data.tasks : [];
   return (
     <Card>

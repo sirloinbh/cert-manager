@@ -170,6 +170,18 @@ test('the list groups the goals still to earn by category with counts, nearest e
   );
 });
 
+test('the list and the add form share one goals request and one grade-scales request', async () => {
+  const { sent } = fakeApi([toeic]);
+  open('/certifications');
+  await screen.findByRole('link', { name: '토익' });
+  fireEvent.click(screen.getByRole('link', { name: 'Add goal' }));
+  await screen.findByRole('heading', { name: 'Add goal', level: 1 });
+  const gets = (path: string) =>
+    sent.filter((request) => request.method === 'GET' && request.path === path).length;
+  expect(gets('/api/certifications')).toBe(1);
+  expect(gets('/api/grade-scales')).toBe(1);
+});
+
 test('To earn lists every status but passed, and Earned lists passed ones only', async () => {
   const failed = goal({ id: 5, name: 'OPIc', category: 'english', status: 'failed' });
   fakeApi([toeic, awsCp, engineer, license, failed]);
