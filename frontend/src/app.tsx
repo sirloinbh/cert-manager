@@ -11,6 +11,7 @@ import {
 } from 'react-router';
 
 import type { CertificationPaths } from './certification-data';
+import { BottomTabBar, BottomTabBarSpacer } from './components/bottom-tab-bar/bottom-tab-bar';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
@@ -62,13 +63,24 @@ const certificationPaths: CertificationPaths = {
 };
 
 // Main menu (LNB) items, in display order.
+// The phone shows the first group as bottom tabs and the second behind the More tab (#286); the sidebar lists both.
+const primaryNav: NavItem[] = [
+  { to: pages.today, label: 'Today', icon: ListTodo },
+  { to: pages.certifications, label: 'Certifications', icon: Award },
+  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
+];
+const moreNav: NavItem[] = [
+  { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
+  { to: pages.level, label: 'Level', icon: Milestone },
+  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
+];
+// Sidebar order stays as before: Course certificates sits between Certifications and Dashboard.
 const nav: NavItem[] = [
   { to: pages.today, label: 'Today', icon: ListTodo },
   { to: pages.certifications, label: 'Certifications', icon: Award },
-  { to: pages.courseCertificates, label: 'Course certificates', icon: GraduationCap },
-  { to: pages.dashboard, label: 'Dashboard', icon: DashboardIcon },
-  { to: pages.level, label: 'Level', icon: Milestone },
-  { to: pages.settings, label: 'Settings', icon: SettingsIcon },
+  ...moreNav.slice(0, 1),
+  ...primaryNav.slice(2),
+  ...moreNav.slice(1),
 ];
 
 const dashboardViews = [
@@ -260,6 +272,8 @@ function AppRoutes() {
             </Routes>
           </Suspense>
         </AppShell>
+        <BottomTabBarSpacer />
+        <BottomTabBar primary={primaryNav} more={moreNav} />
         <Toaster />
       </SignInGate>
     </BrowserRouter>
