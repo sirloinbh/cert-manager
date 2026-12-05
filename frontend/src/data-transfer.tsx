@@ -1,13 +1,16 @@
 import { type ChangeEvent, useRef, useState } from 'react';
 
+import { downloadBlob } from './components/file-field/download-blob';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { Notice } from './components/ui/notice';
 import {
+  exportApi,
   exportCsvPath,
-  exportJsonPath,
+  exportFilesSummary,
   exportTables,
+  fileCount,
   importApi,
   importSummary,
   rowCount,
@@ -15,9 +18,29 @@ import {
 import { DownloadIcon, UploadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
 
-// The backup card on the Settings page (#210). Each button is a link to the API: the server answers with a
-// download header, so the browser saves the file and the signed-in session cookie goes along.
+// The backup card on the Settings page (#210). The CSV buttons are links to the API: the server answers with a
+// download header, so the browser saves the file and the signed-in session cookie goes along. The JSON file is
+// fetched here instead (#283), so the card can say how many uploaded files it carries and which ones it could not.
 export function DataExport() {
+  const { notice, status, error, clear } = useNotice();
+  const [busy, setBusy] = useState(false);
+
+  const exportJson = async () => {
+    if (busy) return;
+    setBusy(true);
+    clear();
+    try {
+      const file = await exportApi.read();
+      const day = new Date().toISOString().slice(0, 10);
+      downloadBlob(`cert-manager-${day}.json`, 'application/json', JSON.stringify(file));
+      status(`Backup downloaded. ${exportFilesSummary(file.files)}`);
+    } catch (cause) {
+      error(cause, 'Could not export the data');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <Card>
       <CardHeader>
@@ -25,12 +48,15 @@ export function DataExport() {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-2">
-          <Button asChild className="self-start">
-            <a href={exportJsonPath} download>
-              <DownloadIcon aria-hidden="true" />
-              Export data (JSON)
-            </a>
+          <Button
+            className="self-start"
+            aria-disabled={busy || undefined}
+            onClick={() => void exportJson()}
+          >
+            <DownloadIcon aria-hidden="true" />
+            Export data (JSON)
           </Button>
+          <Notice notice={notice} />
         </div>
         <div className="flex flex-col gap-2">
           <h3 className="text-body font-medium">Spreadsheet files (CSV)</h3>
@@ -56,9 +82,9 @@ export function DataExport() {
 export function DataImport() {
   const input = useRef<HTMLInputElement>(null);
   const { notice, status, error, clear } = useNotice();
-  const [chosen, setChosen] = useState<{ name: string; file: unknown; rows: number } | undefined>(
-    undefined,
-  );
+  const [chosen, setChosen] = useState<
+    { name: string; file: unknown; rows: number; files: number } | undefined
+  >(undefined);
 
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0];
@@ -68,7 +94,7 @@ export function DataImport() {
     clear();
     try {
       const file: unknown = JSON.parse(await picked.text());
-      setChosen({ name: picked.name, file, rows: rowCount(file) });
+      setChosen({ name: picked.name, file, rows: rowCount(file), files: fileCount(file) });
     } catch {
       error('This is not a JSON file. Choose a file saved with "Export data (JSON)".');
     }
@@ -113,7 +139,7 @@ export function DataImport() {
           title="Import this file?"
           description={
             <span className="wrap-anywhere">
-              {`'${chosen?.name ?? ''}' has ${chosen?.rows ?? 0} ${chosen?.rows === 1 ? 'row' : 'rows'}. Rows that are not in the app yet are added; rows that already exist are skipped. Nothing is changed or deleted.`}
+              {`'${chosen?.name ?? ''}' has ${chosen?.rows ?? 0} ${chosen?.rows === 1 ? 'row' : 'rows'}. Rows that are not in the app yet are added; rows that already exist are skipped. Nothing is changed or deleted.${chosen?.files ? ` ${chosen.files} uploaded ${chosen.files === 1 ? 'file is' : 'files are'} restored with the course certificates that are added.` : ''}`}
             </span>
           }
           confirmLabel="Import"

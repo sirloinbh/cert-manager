@@ -105,7 +105,7 @@ async function refused(body: unknown, message: RegExp) {
 }
 
 test('a file of another version is refused', () =>
-  refused(file({}, { version: 2 }), /unsupported version/));
+  refused(file({}, { version: 3 }), /unsupported version/));
 
 test('a file without tables is refused', () =>
   refused({ version: 1, exportedAt: stamp }, /no tables/));
@@ -280,4 +280,94 @@ test('a Level section is restored in the same transaction, in merge mode', async
   const lock = texts.findIndex((text) => /LOCK TABLE goal_settings/.test(text));
   assert.ok(lock > texts.indexOf('BEGIN'));
   assert.ok(lock < texts.indexOf('COMMIT'));
+});
+
+// #283 Version 2 files carry the uploaded file beside its row.
+const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 9, 9]);
+const withFile = { ...course, fileType: 'image/png', file: pngBytes.toString('base64') };
+
+test('a course certificate file with a wrong type, content or size is refused', async () => {
+  const bad = (patch: Record<string, unknown>) =>
+    file({ courseCertificates: [{ ...withFile, ...patch }] }, { version: 2 });
+  await refused(bad({ fileType: 'text/html' }), /PNG, JPEG or PDF/);
+  await refused(bad({ file: Buffer.from('hello world').toString('base64') }), /does not match/);
+  await refused(bad({ file: '' }), /The file is empty/);
+  await refused(bad({ file: '***' }), /base64/);
+  const big = Buffer.concat([pngBytes, Buffer.alloc(5 * 1024 * 1024)]).toString('base64');
+  await refused(bad({ file: big }), /larger than 5 MB/);
+});
+
+test('a version 1 file and a version 2 file without files both import', async () => {
+  for (const version of [1, 2]) {
+    const { pool } = fakePool();
+    await withApi(pool, async (call) => {
+      const { status, data } = await call(path, {
+        method: 'POST',
+        body: file({ courseCertificates: [{ ...course, fileType: 'image/png' }] }, { version }),
+      });
+      assert.equal(status, 200, JSON.stringify(data));
+      assert.deepEqual((data.result as { files: unknown }).files, { restored: 0, failed: [] });
+    });
+  }
+});
+
+test('the file of a newly added certificate goes back into storage and onto its row', async () => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  const { pool, queries } = fakePool();
+  await withApi(
+    pool,
+    async (call) => {
+      const { status, data } = await call(path, {
+        method: 'POST',
+        body: file({ courseCertificates: [withFile] }, { version: 2 }),
+      });
+      assert.equal(status, 200, JSON.stringify(data));
+      assert.deepEqual((data.result as { files: unknown }).files, { restored: 1, failed: [] });
+    },
+    { storage },
+  );
+  const [key] = storage.keys();
+  assert.match(key!, /^course-certificates\/\d+\/[0-9a-f-]{36}$/);
+  assert.deepEqual((await storage.get(key!))?.bytes, pngBytes);
+  const update = queries.find((query) =>
+    /UPDATE course_certificates SET file_key/.test(query.text),
+  );
+  assert.deepEqual(update?.values?.slice(1), [key, 'image/png']);
+});
+
+test('without file storage the record is added and the file is reported as not restored', async () => {
+  const { pool } = fakePool();
+  await withApi(pool, async (call) => {
+    const { status, data } = await call(path, {
+      method: 'POST',
+      body: file({ courseCertificates: [withFile] }, { version: 2 }),
+    });
+    assert.equal(status, 200, JSON.stringify(data));
+    const result = data.result as { courseCertificates: unknown; files: unknown };
+    assert.deepEqual(result.courseCertificates, { added: 1, skipped: 0 });
+    assert.deepEqual(result.files, {
+      restored: 0,
+      failed: [{ title: course.title, reason: 'File storage is not set up' }],
+    });
+  });
+});
+
+test('a failed import removes the files it already stored', async () => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  // The Level section of this file is where the import fails, after the certificate and its file were written.
+  const { pool } = fakePool({ fail: 'count(*)' });
+  await withApi(
+    pool,
+    async (call) => {
+      const { status } = await call(path, {
+        method: 'POST',
+        body: file({ courseCertificates: [withFile] }, { version: 2, level: emptyLevel }),
+      });
+      assert.equal(status, 500);
+    },
+    { storage },
+  );
+  assert.deepEqual(storage.keys(), []);
 });

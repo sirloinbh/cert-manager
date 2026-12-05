@@ -83,10 +83,7 @@ test('the Settings page offers the data export', async () => {
   fireEvent.click(within(menu).getByRole('link', { name: 'Settings' }));
   expect(window.location.pathname).toBe('/settings');
   expect(await screen.findByRole('heading', { level: 1, name: 'Settings' })).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'Export data (JSON)' })).toHaveAttribute(
-    'href',
-    '/api/data-transfer/export',
-  );
+  expect(screen.getByRole('button', { name: 'Export data (JSON)' })).toBeInTheDocument();
 });
 
 test('an unknown address falls back to the Today page', async () => {

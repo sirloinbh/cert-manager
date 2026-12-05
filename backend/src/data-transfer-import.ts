@@ -1,7 +1,10 @@
+import { randomUUID } from 'node:crypto';
+
 import type { PoolClient } from 'pg';
 
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
+import type { ObjectStorage } from './storage.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
 // a row whose natural key is already in the database is skipped and never overwritten, and every other
@@ -14,11 +17,13 @@ import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 //   studyStages     certification + title
 //   studyTasks      stage + title
 //   userActions     title + reminder start date
-//   courseCertificates  title + provider + completion date
+//   courseCertificates  title + provider + completion date (its file is restored only with a newly added row, #283)
 //   level               the whole section, only while the Level menu is empty (one goal per app)
 
 type TableResult = { added: number; skipped: number };
 type ImportResult = Record<keyof ImportFile['tables'], TableResult> & {
+  /** The uploaded course certificate files: how many were put back, and the ones that could not be. */
+  files: { restored: number; failed: { title: string; reason: string }[] };
   /** Only when the file has a Level section: restored into an empty Level menu, or kept the existing plan. */
   level?: LevelRestoreSummary;
 };
@@ -29,7 +34,14 @@ const one = async (client: PoolClient, text: string, values: unknown[]) =>
   (await client.query<{ id: number }>(text, values)).rows[0]?.id;
 
 /** Runs inside the caller's transaction: any error leaves the caller to roll everything back. */
-export async function mergeImport(client: PoolClient, file: ImportFile): Promise<ImportResult> {
+export async function mergeImport(
+  client: PoolClient,
+  file: ImportFile,
+  /** Where the files go; without it a file in the backup is reported as not restored. */
+  storage?: ObjectStorage,
+  /** Collects every key written to storage, so the caller can remove them when the transaction rolls back. */
+  written: string[] = [],
+): Promise<ImportResult> {
   const { tables } = file;
   const result: ImportResult = {
     certifications: { added: 0, skipped: 0 },
@@ -38,6 +50,7 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
     studyTasks: { added: 0, skipped: 0 },
     userActions: { added: 0, skipped: 0 },
     courseCertificates: { added: 0, skipped: 0 },
+    files: { restored: 0, failed: [] },
   };
   // Records one row: existing means skipped, otherwise added.
   const count = (name: keyof ImportFile['tables'], existed: boolean) => {
@@ -215,10 +228,11 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
       [item.title, item.provider, item.completedOn],
     );
     if (existing === undefined) {
-      await client.query(
+      const id = await one(
+        client,
         `INSERT INTO course_certificates
            (title, provider, course_url, credential_url, completed_on, hours, memo, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
         [
           item.title,
           item.provider,
@@ -231,6 +245,24 @@ export async function mergeImport(client: PoolClient, file: ImportFile): Promise
           item.updatedAt,
         ],
       );
+      if (item.file !== null && item.fileType !== null) {
+        const failed = (reason: string) => result.files.failed.push({ title: item.title, reason });
+        if (!storage) failed('File storage is not set up');
+        else {
+          const key = `course-certificates/${id}/${randomUUID()}`;
+          try {
+            await storage.put(key, Buffer.from(item.file, 'base64'), item.fileType);
+            written.push(key);
+            await client.query(
+              `UPDATE course_certificates SET file_key = $2, file_type = $3 WHERE id = $1`,
+              [id, key, item.fileType],
+            );
+            result.files.restored += 1;
+          } catch {
+            failed('The file could not be saved to storage');
+          }
+        }
+      }
     }
     count('courseCertificates', existing !== undefined);
   }

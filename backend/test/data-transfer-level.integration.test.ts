@@ -68,7 +68,7 @@ test(
       );
 
       const backup = (await call('/api/data-transfer/export')).data as unknown as Backup;
-      assert.equal(backup.version, 1);
+      assert.equal(backup.version, 2);
       assert.ok(backup.level, 'the export has a level section');
       const before = await view(call);
 

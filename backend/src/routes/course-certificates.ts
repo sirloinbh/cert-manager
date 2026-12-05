@@ -55,8 +55,8 @@ export const courseCertificateInput = z.object(
 );
 
 // #238 The files a certificate can carry, with the first bytes each type starts with.
-const maxFileBytes = 5 * 1024 * 1024;
-const fileSignatures: Record<string, number[]> = {
+export const maxFileBytes = 5 * 1024 * 1024;
+export const fileSignatures: Record<string, number[]> = {
   'image/png': [0x89, 0x50, 0x4e, 0x47],
   'image/jpeg': [0xff, 0xd8, 0xff],
   'application/pdf': [0x25, 0x50, 0x44, 0x46, 0x2d],

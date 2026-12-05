@@ -1,11 +1,19 @@
 import type { PoolClient } from 'pg';
 
 import { exportLevel, type LevelBackup } from './standard/level.js';
+import type { ObjectStorage } from './storage.js';
 
 // Personal data backup (#210). Which tables leave the database, in which columns, and how they are written.
 
-/** The format version of the export file. Raise it when a change would make an older file unreadable. */
-export const exportVersion = 1;
+/**
+ * The format version of the export file. Raise it when a change would make an older file unreadable.
+ * Version 2 (#283) adds the uploaded course certificate files; version 1 files are still read.
+ */
+export const exportVersion = 2;
+export const readableVersions = [1, 2] as const;
+
+/** The files of one backup together stay under this many bytes, so the file can still be imported (the import reads 64 MB). */
+const maxBackupFileBytes = 40 * 1024 * 1024;
 
 type Table = {
   /** The key in the JSON file and the name of the CSV file. */
@@ -116,20 +124,28 @@ export const exportTables: readonly Table[] = [
       'completedOn',
       'hours',
       'memo',
+      'fileType',
       'createdAt',
       'updatedAt',
     ],
+    // fileKey only locates the file in storage; readExport swaps it for the file itself and never writes it out.
     select: `SELECT id, title, provider, course_url AS "courseUrl", credential_url AS "credentialUrl",
-      completed_on AS "completedOn", hours, memo, ${stamps} FROM course_certificates ORDER BY id`,
+      completed_on AS "completedOn", hours, memo, file_type AS "fileType", file_key AS "fileKey", ${stamps}
+      FROM course_certificates ORDER BY id`,
   },
 ];
 
 type ExportTables = Record<string, Record<string, unknown>[]>;
 
+/** A course certificate whose file is not in the backup, and why. */
+type MissingFile = { id: number; title: string; reason: string };
+
 export type ExportFile = {
   version: number;
   exportedAt: string;
   tables: ExportTables;
+  /** How many uploaded files the JSON carries, and the ones it could not (Settings shows both). */
+  files: { included: number; missing: MissingFile[] };
   /** The Level menu data (plan, results, revisions). Files made before the Level menu have no such section. */
   level?: LevelBackup;
 };
@@ -138,18 +154,62 @@ export type ExportFile = {
  * Reads every included table in one read-only snapshot, so the file never mixes two moments:
  * a task cannot point at a stage that was deleted between two reads.
  */
-export async function readExport(client: PoolClient, now: Date): Promise<ExportFile> {
+export async function readExport(
+  client: PoolClient,
+  now: Date,
+  /** Where the uploaded files are read from; without `withFiles` it is not touched. */
+  storage?: ObjectStorage,
+  withFiles = true,
+): Promise<ExportFile> {
+  const tables: ExportTables = {};
+  let level: LevelBackup | undefined;
   await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
   try {
-    const tables: ExportTables = {};
     for (const table of exportTables) {
       tables[table.name] = (await client.query<Record<string, unknown>>(table.select)).rows;
     }
-    const level = await exportLevel(client);
-    return { version: exportVersion, exportedAt: now.toISOString(), tables, level };
+    level = await exportLevel(client);
   } finally {
     await client.query('ROLLBACK');
   }
+  // The files come after the snapshot is closed, so a slow storage never holds a transaction open.
+  const files = await attachFiles(tables.courseCertificates ?? [], storage, withFiles);
+  return { version: exportVersion, exportedAt: now.toISOString(), tables, files, level };
+}
+
+/** Puts each certificate's file beside its row as base64 (`file`) and removes the storage key from the row. */
+async function attachFiles(
+  rows: Record<string, unknown>[],
+  storage: ObjectStorage | undefined,
+  withFiles: boolean,
+): Promise<ExportFile['files']> {
+  const report: ExportFile['files'] = { included: 0, missing: [] };
+  let total = 0;
+  for (const row of rows) {
+    const key = row.fileKey as string | null;
+    delete row.fileKey;
+    if (!key || !withFiles) continue;
+    const miss = (reason: string) =>
+      report.missing.push({ id: row.id as number, title: row.title as string, reason });
+    if (!storage) {
+      miss('File storage is not set up');
+      continue;
+    }
+    try {
+      const object = await storage.get(key);
+      if (!object) miss('The file is not in storage');
+      else if (total + object.bytes.length > maxBackupFileBytes)
+        miss('Left out so the backup stays small enough to import');
+      else {
+        total += object.bytes.length;
+        row.file = object.bytes.toString('base64');
+        report.included += 1;
+      }
+    } catch {
+      miss('The file could not be read from storage');
+    }
+  }
+  return report;
 }
 
 const bom = String.fromCodePoint(0xfeff);

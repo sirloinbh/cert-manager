@@ -10,6 +10,10 @@ const url = process.env.TEST_DATABASE_URL;
 type Rows = Record<string, Record<string, unknown>[]>;
 type Result = Record<string, { added: number; skipped: number }>;
 
+// #283 The result also has a `files` entry (restored, failed); the table counts are the rest.
+const tablesOnly = (result: Result) =>
+  Object.fromEntries(Object.entries(result).filter(([name]) => name !== 'files')) as Result;
+
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
   'export, delete, import gets the same data back; importing again changes nothing and overwrites nothing',
@@ -125,7 +129,7 @@ test(
       assert.equal(restored.status, 200, JSON.stringify(restored.data));
       const added = restored.data.result as Result;
       assert.deepEqual(
-        Object.values(added).map((table) => table.added),
+        Object.values(tablesOnly(added)).map((table) => table.added),
         [1, 1, 1, 2, 1, 0],
       );
       assert.deepEqual(await content(), before);
@@ -135,7 +139,10 @@ test(
       const again = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(again.status, 200, JSON.stringify(again.data));
       assert.deepEqual(
-        Object.values(again.data.result as Result).map((table) => [table.added, table.skipped]),
+        Object.values(tablesOnly(again.data.result as Result)).map((table) => [
+          table.added,
+          table.skipped,
+        ]),
         [
           [0, 1],
           [0, 1],
