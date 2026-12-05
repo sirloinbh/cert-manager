@@ -5,7 +5,8 @@ import {
   type CertificationInput,
   type CertificationPaths,
 } from '../certification-data';
-import { Notice } from '../components/ui/notice';
+import { ErrorState } from '../components/error-state/error-state';
+import { NotFoundPage } from '../components/not-found/not-found-page';
 import { PageHeader } from '../components/ui/page-header';
 import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
@@ -14,7 +15,7 @@ import { queryKeys } from '../query-keys';
 import { useData, useInvalidate } from '../use-data';
 import { FormFields } from './form';
 import { emptyForm, toForm } from './form-data';
-import { loadOne, notFoundText } from './shared-data';
+import { isNotFound, loadOne, notFoundText } from './shared-data';
 
 export function NewCertification({ paths }: { paths: CertificationPaths }) {
   const navigate = useNavigate();
@@ -59,8 +60,19 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
         title="Edit goal"
       />
       {loaded.state === 'loading' ? <SkeletonList rows={4} /> : null}
-      {loaded.state === 'error' ? (
-        <Notice notice={{ kind: 'error', text: notFoundText(loaded.error) }} />
+      {loaded.state === 'error' && isNotFound(loaded.error) ? (
+        <NotFoundPage
+          title="Goal not found"
+          message={notFoundText(loaded.error)}
+          backTo={{ to: paths.list, label: 'Back to the certification list' }}
+        />
+      ) : null}
+      {loaded.state === 'error' && !isNotFound(loaded.error) ? (
+        <ErrorState
+          error={loaded.error}
+          fallback="Could not load the certification goal"
+          onRetry={loaded.retry}
+        />
       ) : null}
       {loaded.state === 'ok' ? (
         <FormFields
