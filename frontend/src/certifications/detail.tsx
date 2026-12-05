@@ -25,7 +25,7 @@ import { queryKeys } from '../query-keys';
 import { StudyPaceMessage } from '../study-pace';
 import { StudyPlan } from '../study-plan/study-plan';
 import { type StudyStage } from '../study-plan-data';
-import { useData, useInvalidate } from '../use-data';
+import { useData, useWrite } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
 import { ExamDate, StatusBadge } from './shared';
 import { isNotFound, loadOne, notFoundText } from './shared-data';
@@ -44,7 +44,13 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
   const loaded = useData(queryKeys.goal(id), () => loadOne(id));
   const { scales, failed: scalesFailed } = useGradeScales();
   const navigate = useNavigate();
-  const invalidate = useInvalidate();
+  const setStatus = useWrite(
+    (input: { id: number }) => certificationApi.setStatus(input.id, 'passed'),
+    { invalidate: [queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts] },
+  );
+  const removeGoal = useWrite((id: number) => certificationApi.remove(id), {
+    invalidate: [queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts],
+  });
   // The goal as last saved from this page, so the status changes without reloading the attempts below.
   const [changed, setChanged] = useState<Certification>();
   // The study plan as its section shows it, for the pace message under the exam date.
@@ -81,9 +87,8 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
   const markPassed = async () => {
     try {
       // Status only: a full PUT would overwrite edits made in another tab.
-      const { certification } = await certificationApi.setStatus(item.id, 'passed');
+      const { certification } = await setStatus.mutateAsync({ id: item.id });
       setChanged(certification);
-      void invalidate(queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts);
       toast.success('Goal status changed to Passed');
     } catch (error) {
       // The open dialog covers the page, so the reason goes in a toast above it.
@@ -93,7 +98,7 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
   };
   const remove = async () => {
     try {
-      await certificationApi.remove(item.id);
+      await removeGoal.mutateAsync(item.id);
     } catch (error) {
       // Already gone counts as deleted; anything else keeps the dialog open with the reason.
       if (!(error instanceof RequestError && error.status === 404)) {
@@ -104,8 +109,6 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
     }
     toast.success(`Deleted the '${item.name}' goal`);
     void navigate(paths.list);
-    // After leaving the page, so the deleted goal is not fetched once more.
-    void invalidate(queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts);
   };
 
   return (

@@ -512,7 +512,10 @@ test('checking moves the progress before the server answers', async () => {
     'aria-valuetext',
     '1/2 · 50%',
   );
-  expect(api.sent.filter((item) => item.path.endsWith('/completion'))).toHaveLength(2);
+  // The mutation starts its request a moment later, so wait for both.
+  await waitFor(() =>
+    expect(api.sent.filter((item) => item.path.endsWith('/completion'))).toHaveLength(2),
+  );
 
   release();
   await waitFor(() =>

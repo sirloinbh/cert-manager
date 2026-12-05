@@ -29,7 +29,7 @@ import {
   type StudyTask,
   withChoices,
 } from '../study-plan-data';
-import { useEditableData } from '../use-data';
+import { useEditableData, useWrite } from '../use-data';
 import { useSectionFocus } from '../use-section-focus';
 import { ItemForm, ProgressLine } from './item-form';
 import {
@@ -45,6 +45,8 @@ import {
 } from './plan-edits';
 import { TaskRow } from './task-row';
 
+type PlanChange = (plan: Plan) => Plan;
+
 const loadPlan = (id: string) => studyPlanApi.plan(Number(id));
 
 /** The section on a goal's detail page. */
@@ -56,10 +58,31 @@ export function StudyPlan({
   /** Called with the plan as shown, each time it changes, so the page can show the study pace (#212). */
   onPlanChange?: (stages: StudyStage[] | undefined) => void;
 }) {
-  const { loaded, data, reload } = useEditableData(
-    queryKeys.plan(certification.id),
-    () => loadPlan(String(certification.id)),
-    [queryKeys.tasks],
+  const planKey = queryKeys.plan(certification.id);
+  const { loaded, data } = useEditableData(planKey, () => loadPlan(String(certification.id)));
+  // Each write patches the cached plan and then refreshes it and today's tasks (#327).
+  const writes = { list: planKey, invalidate: [queryKeys.tasks] };
+  const saveItem = useWrite<PlanChange, () => Promise<PlanChange>, Plan>((request) => request(), {
+    ...writes,
+    applied: (plan, change) => change(plan),
+  });
+  const removeItem = useWrite<void, { request: () => Promise<unknown>; change: PlanChange }, Plan>(
+    async ({ request }) => {
+      try {
+        await request();
+      } catch (error) {
+        // Already gone counts as deleted; anything else keeps the dialog open with the reason.
+        if (!(error instanceof RequestError && error.status === 404)) throw error;
+      }
+    },
+    { ...writes, optimistic: (plan, { change }) => change(plan) },
+  );
+  const complete = useWrite<{ task: StudyTask }, { task: StudyTask; completed: boolean }, Plan>(
+    ({ task, completed }) => studyPlanApi.setCompleted(task.id, completed),
+    {
+      ...writes,
+      applied: (plan, saved) => withTask(saved.task)(plan),
+    },
   );
   const shownStages = data?.stages;
   useEffect(() => onPlanChange?.(shownStages), [onPlanChange, shownStages]);
@@ -82,7 +105,6 @@ export function StudyPlan({
   const key = useCreateKey();
   const save = async (text: string, dates: Record<string, string | null>) => {
     const { target } = editing;
-    let change: (plan: Plan) => Plan;
     setSaving(true);
     try {
       if (target.kind === 'stage') {
@@ -91,69 +113,63 @@ export function StudyPlan({
           startDate: dates.startDate ?? null,
           endDate: dates.endDate ?? null,
         };
-        const { stage } = target.stage
-          ? await studyPlanApi.updateStage(target.stage.id, input)
-          : await studyPlanApi.createStage(
-              certification.id,
-              input,
-              key.headersFor(`/api/certifications/${certification.id}/stages`, input),
-            );
-        key.done();
-        change = withStage(stage);
+        await saveItem.mutateAsync(async () => {
+          const { stage } = target.stage
+            ? await studyPlanApi.updateStage(target.stage.id, input)
+            : await studyPlanApi.createStage(
+                certification.id,
+                input,
+                key.headersFor(`/api/certifications/${certification.id}/stages`, input),
+              );
+          key.done();
+          return withStage(stage);
+        });
       } else {
         const input = { title: text, dueDate: dates.dueDate ?? null };
-        const { task } = target.task
-          ? await studyPlanApi.updateTask(target.task.id, input)
-          : await studyPlanApi.createTask(
-              target.stage.id,
-              input,
-              key.headersFor(`/api/study-stages/${target.stage.id}/tasks`, input),
-            );
-        key.done();
-        change = target.task ? withTask(task) : withNewTask(task);
+        await saveItem.mutateAsync(async () => {
+          const { task } = target.task
+            ? await studyPlanApi.updateTask(target.task.id, input)
+            : await studyPlanApi.createTask(
+                target.stage.id,
+                input,
+                key.headersFor(`/api/study-stages/${target.stage.id}/tasks`, input),
+              );
+          key.done();
+          return target.task ? withTask(task) : withNewTask(task);
+        });
       }
     } finally {
       setSaving(false);
     }
     setEditing((current) => ({ ...current, open: false }));
-    // What was saved shows even if reloading the plan then fails.
-    reload(change);
     toast.success('Saved');
   };
 
-  const remove = async (
-    request: () => Promise<unknown>,
-    change: (plan: Plan) => Plan,
-    done: string,
-  ) => {
+  const remove = async (request: () => Promise<unknown>, change: PlanChange, done: string) => {
     try {
-      await request();
+      await removeItem.mutateAsync({ request, change });
     } catch (error) {
-      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
-      if (!(error instanceof RequestError && error.status === 404)) {
-        toast.error(errorText(error, 'Could not delete'));
-        throw error;
-      }
+      toast.error(errorText(error, 'Could not delete'));
+      throw error;
     }
     toast.success(done);
     focus.afterRemoval();
-    reload(change);
   };
 
   const setCompleted = async (task: StudyTask, completed: boolean) => {
     if (checking[task.id] !== undefined) return;
     setChecking((current) => ({ ...current, [task.id]: completed }));
     try {
-      const saved = await studyPlanApi.setCompleted(task.id, completed);
-      reload(withTask(saved.task));
+      await complete.mutateAsync({ task, completed });
     } catch (error) {
+      // The check goes back to what it was.
       toast.error(errorText(error, 'Could not save the task'));
-      reload();
     } finally {
       setChecking(({ [task.id]: _done, ...rest }) => rest);
     }
   };
 
+  // A check shows at once from `checking`, and goes back by itself when the save fails.
   const stages = withChoices(data?.stages ?? [], checking);
   const allTasks = stages.flatMap((stage) => stage.tasks);
   const { target } = editing;

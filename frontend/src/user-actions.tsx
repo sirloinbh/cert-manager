@@ -21,10 +21,12 @@ import { ConfirmIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText } from './lib/use-notice';
 import { cn } from './lib/utils';
 import { queryKeys } from './query-keys';
-import { useEditableData } from './use-data';
+import { useEditableData, useWrite } from './use-data';
 import { alertCount, type UserAction, userActionApi } from './user-action-data';
 
 // Alerts for things the user must do outside the app (#60): the bell in the top bar and its panel.
+
+type ActionList = Awaited<ReturnType<typeof userActionApi.list>>;
 
 const loadActions = () => userActionApi.list();
 
@@ -126,22 +128,29 @@ export function UserActionAlerts() {
     });
   }, [firstCount]);
 
+  const completeAction = useWrite<unknown, UserAction, ActionList>(
+    (action) => userActionApi.complete(action.id),
+    {
+      list: queryKeys.userActions,
+      // The row stays, marked busy, until the server answers: another click must not complete a second one.
+      applied: (list, _data, action) => ({
+        ...list,
+        actions: list.actions.filter((item) => item.id !== action.id),
+      }),
+    },
+  );
+
   const complete = async (action: UserAction) => {
     setPendingId(action.id);
     try {
-      await userActionApi.complete(action.id);
-      // Gone right away, even if reloading the list then fails.
-      reload((list) => ({
-        ...list,
-        actions: list.actions.filter((item) => item.id !== action.id),
-      }));
+      // Gone once the server answered, even if refreshing the list then fails.
+      await completeAction.mutateAsync(action);
       toast.success('Marked as done');
       // The button is gone with its row, so focus goes to the panel title.
       title.current?.focus();
     } catch (error) {
       toast.error(errorText(error, 'Could not mark as done'));
-      // It may already be gone; the list then says what is true.
-      reload();
+      // It may already be gone; the refreshed list then says what is true.
     } finally {
       setPendingId(undefined);
     }

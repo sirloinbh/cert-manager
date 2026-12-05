@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeAll, expect, test } from 'vitest';
 
 import { App } from './app';
+import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
 
@@ -83,4 +84,20 @@ test('the edit page of an unknown goal shows the not-found page', async () => {
   ]);
   open('/certifications/9/edit');
   expect(await screen.findByRole('heading', { name: 'Goal not found' })).toBeInTheDocument();
+});
+
+test('a toast at the bottom sits above the bottom tab bar', async () => {
+  fakeRoutes([
+    ...base,
+    ['GET', '/api/certifications', () => reply(200, { today, certifications: [] })],
+  ]);
+  open('/certifications');
+  await screen.findByRole('link', { name: 'Add goal' });
+  act(() => {
+    toast('Heads up', { position: 'bottom-center' });
+  });
+  await screen.findByText('Heads up');
+  const toaster = document.querySelector<HTMLElement>('[data-sonner-toaster]')!;
+  expect(toaster.style.getPropertyValue('--mobile-offset-bottom')).toContain('3.5rem');
+  expect(toaster.style.getPropertyValue('--offset-bottom')).toContain('3.5rem');
 });

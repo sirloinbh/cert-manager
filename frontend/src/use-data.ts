@@ -1,4 +1,4 @@
-import { type QueryKey, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 
 export type Loaded<T> =
@@ -22,44 +22,70 @@ export function useData<T>(
   return { state: 'loading' };
 }
 
-/** Refreshes the given keys (and every key that starts with them). Call it after a write succeeded. */
-export function useInvalidate() {
-  const client = useQueryClient();
-  return useCallback(
-    (...keys: QueryKey[]) =>
-      Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey }))).then(
-        () => undefined,
-      ),
-    [client],
-  );
-}
-
 /**
- * useData for a list that changes on the page. `change` shows the saved row right away, so a failed refresh cannot bring
- * back a deleted row; then the key refreshes, plus any `also` keys that depend on the same write.
+ * useData for a list that changes on the page. A failed refresh reports its error (`loaded`) and the rows stay on
+ * screen (`data`), so a deleted row is not brought back by a failed refresh.
  */
-export function useEditableData<T>(key: QueryKey, load: () => Promise<T>, also: QueryKey[] = []) {
-  const client = useQueryClient();
+export function useEditableData<T>(key: QueryKey, load: () => Promise<T>) {
   const query = useQuery<T>({ queryKey: key, queryFn: () => load() });
-  // A failed refresh reports its error, and the rows stay (`data`), as the old reload did.
   const loaded: Loaded<T> = query.isError
     ? { state: 'error', error: query.error, retry: () => void query.refetch() }
     : query.data !== undefined
       ? { state: 'ok', data: query.data }
       : { state: 'loading' };
-  const reload = useCallback(
-    (change?: (current: T) => T) => {
-      if (change) {
-        client.setQueryData<T>(key, (current) =>
-          current === undefined ? current : change(current),
+  const refetch = query.refetch;
+  const reload = useCallback(() => void refetch(), [refetch]);
+  return { loaded, data: query.data, reload };
+}
+
+type WriteOptions<TData, TVars, TList> = {
+  /** The cached list this write changes; needed by `optimistic` and `applied`. */
+  list?: QueryKey;
+  /** Shown at once, before the server answers. If the write fails the list goes back to what it was. */
+  optimistic?: (current: TList, variables: TVars) => TList;
+  /** Applied when the server answered with the saved row, so it shows even if refreshing the list then fails. */
+  applied?: (current: TList, data: TData, variables: TVars) => TList;
+  /** Keys refreshed afterwards (the list is always refreshed), together with every key under them. */
+  invalidate?: QueryKey[];
+};
+
+/**
+ * One write as a mutation (#327). Use `mutateAsync(variables)`: it resolves with the server's answer and throws the
+ * error, so a dialog can stay open with the reason. Refreshing runs in the background and is not awaited, so a slow
+ * refresh never keeps a dialog open.
+ */
+export function useWrite<TData, TVars = void, TList = unknown>(
+  write: (variables: TVars) => Promise<TData>,
+  options: WriteOptions<TData, TVars, TList> = {},
+) {
+  const client = useQueryClient();
+  const { list, optimistic, applied, invalidate = [] } = options;
+  return useMutation<TData, unknown, TVars, { before: TList | undefined } | undefined>({
+    mutationFn: write,
+    onMutate: async (variables) => {
+      if (!list || !optimistic) return undefined;
+      // A read already on its way would answer with data from before this write.
+      await client.cancelQueries({ queryKey: list });
+      const before = client.getQueryData<TList>(list);
+      client.setQueryData<TList>(list, (current) =>
+        current === undefined ? current : optimistic(current, variables),
+      );
+      return { before };
+    },
+    onError: (_error, _variables, context) => {
+      if (list && context) client.setQueryData<TList>(list, context.before);
+    },
+    onSuccess: (data, variables) => {
+      if (list && applied) {
+        client.setQueryData<TList>(list, (current) =>
+          current === undefined ? current : applied(current, data, variables),
         );
       }
-      void client.invalidateQueries({ queryKey: key });
-      for (const other of also) void client.invalidateQueries({ queryKey: other });
     },
-    // `key` and `also` are rebuilt each render; their content is what matters.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [client, JSON.stringify(key), JSON.stringify(also)],
-  );
-  return { loaded, data: query.data, reload };
+    onSettled: () => {
+      for (const queryKey of list ? [list, ...invalidate] : invalidate) {
+        void client.invalidateQueries({ queryKey });
+      }
+    },
+  });
 }

@@ -38,7 +38,7 @@ import { formatDate } from './lib/format';
 import { AddIcon, DeleteIcon, EditIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
 import { queryKeys } from './query-keys';
-import { useEditableData } from './use-data';
+import { useEditableData, useWrite } from './use-data';
 import { useSectionFocus } from './use-section-focus';
 
 /** What the owner chose for the file: nothing, a new one, or to remove the current one. */
@@ -207,17 +207,73 @@ function CertificateForm({
   );
 }
 
+type CourseList = Awaited<ReturnType<typeof courseCertificateApi.list>>;
+
 const load = () => courseCertificateApi.list();
 
 /** #237 The Course certificates page: a gallery of completion certificates, newest first. */
 export function CourseCertificates() {
-  const { loaded, data, reload } = useEditableData(queryKeys.courseCertificates, load);
+  const { loaded, data } = useEditableData(queryKeys.courseCertificates, load);
+  const key = useCreateKey();
+  const saveRecord = useWrite<
+    { saved: CourseCertificate; fileError: unknown },
+    { record: CourseCertificate | null; input: CourseCertificateInput; change: FileChange },
+    CourseList
+  >(
+    async ({ record, input, change }) => {
+      let { courseCertificate: saved } = record
+        ? await courseCertificateApi.update(record.id, input)
+        : await courseCertificateApi.create(
+            input,
+            key.headersFor('/api/course-certificates', input),
+          );
+      key.done();
+      // The file is a second request: when it fails the record stays saved and the owner is told what to retry.
+      let fileError: unknown;
+      try {
+        if (change.upload)
+          ({ courseCertificate: saved } = await courseCertificateApi.uploadFile(
+            saved.id,
+            change.upload,
+          ));
+        else if (change.remove && saved.fileType)
+          ({ courseCertificate: saved } = await courseCertificateApi.removeFile(saved.id));
+      } catch (error) {
+        fileError = error;
+      }
+      return { saved, fileError };
+    },
+    {
+      list: queryKeys.courseCertificates,
+      applied: (list, { saved }) => ({
+        courseCertificates: newestFirst([
+          saved,
+          ...list.courseCertificates.filter((item) => item.id !== saved.id),
+        ]),
+      }),
+    },
+  );
+  const removeRecord = useWrite<void, CourseCertificate, CourseList>(
+    async (record) => {
+      try {
+        await courseCertificateApi.remove(record.id);
+      } catch (error) {
+        // Already gone counts as deleted; anything else keeps the dialog open with the reason.
+        if (!(error instanceof RequestError && error.status === 404)) throw error;
+      }
+    },
+    {
+      list: queryKeys.courseCertificates,
+      optimistic: (list, record) => ({
+        courseCertificates: list.courseCertificates.filter((item) => item.id !== record.id),
+      }),
+    },
+  );
   const [editing, setEditing] = useState<{ open: boolean; record: CourseCertificate | null }>({
     open: false,
     record: null,
   });
   const [saving, setSaving] = useState(false);
-  const key = useCreateKey();
   const focus = useSectionFocus();
   const openForm = (event: MouseEvent<HTMLElement>, record: CourseCertificate | null) => {
     focus.remember(event);
@@ -229,61 +285,28 @@ export function CourseCertificates() {
     input: CourseCertificateInput,
     change: FileChange,
   ) => {
-    let saved: CourseCertificate;
     setSaving(true);
+    let result: { saved: CourseCertificate; fileError: unknown };
     try {
-      ({ courseCertificate: saved } = record
-        ? await courseCertificateApi.update(record.id, input)
-        : await courseCertificateApi.create(
-            input,
-            key.headersFor('/api/course-certificates', input),
-          ));
-      key.done();
-    } catch (error) {
-      setSaving(false);
-      throw error;
-    }
-    // The file is a second request: when it fails the record stays saved and the owner is told what to retry.
-    let fileError: unknown;
-    try {
-      if (change.upload)
-        ({ courseCertificate: saved } = await courseCertificateApi.uploadFile(
-          saved.id,
-          change.upload,
-        ));
-      else if (change.remove && saved.fileType)
-        ({ courseCertificate: saved } = await courseCertificateApi.removeFile(saved.id));
-    } catch (error) {
-      fileError = error;
+      result = await saveRecord.mutateAsync({ record, input, change });
     } finally {
       setSaving(false);
     }
     setEditing({ open: false, record });
-    reload((list) => ({
-      courseCertificates: newestFirst([
-        saved,
-        ...list.courseCertificates.filter((item) => item.id !== saved.id),
-      ]),
-    }));
-    if (fileError) toast.error(`Saved, but the file was not changed: ${errorText(fileError)}`);
+    if (result.fileError)
+      toast.error(`Saved, but the file was not changed: ${errorText(result.fileError)}`);
     else toast.success('Saved the course certificate');
   };
 
   const remove = async (record: CourseCertificate) => {
     try {
-      await courseCertificateApi.remove(record.id);
+      await removeRecord.mutateAsync(record);
     } catch (error) {
-      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
-      if (!(error instanceof RequestError && error.status === 404)) {
-        toast.error(errorText(error, 'Could not delete the course certificate'));
-        throw error;
-      }
+      toast.error(errorText(error, 'Could not delete the course certificate'));
+      throw error;
     }
     toast.success('Deleted the course certificate');
     focus.afterRemoval();
-    reload((list) => ({
-      courseCertificates: list.courseCertificates.filter((item) => item.id !== record.id),
-    }));
   };
 
   const items = data?.courseCertificates ?? [];
