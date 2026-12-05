@@ -12,22 +12,27 @@ import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
 import { useCreateKey } from '../lib/create-key';
 import { queryKeys } from '../query-keys';
-import { useData, useInvalidate } from '../use-data';
+import { useData, useWrite } from '../use-data';
 import { FormFields } from './form';
 import { emptyForm, toForm } from './form-data';
 import { isNotFound, loadOne, notFoundText } from './shared-data';
 
 export function NewCertification({ paths }: { paths: CertificationPaths }) {
   const navigate = useNavigate();
-  const invalidate = useInvalidate();
   const key = useCreateKey();
+  const createGoal = useWrite(
+    async (input: CertificationInput) => {
+      const created = await certificationApi.create(
+        input,
+        key.headersFor('/api/certifications', input),
+      );
+      key.done();
+      return created;
+    },
+    { invalidate: [queryKeys.goals] },
+  );
   const create = async (input: CertificationInput) => {
-    const { certification } = await certificationApi.create(
-      input,
-      key.headersFor('/api/certifications', input),
-    );
-    key.done();
-    void invalidate(queryKeys.goals);
+    const { certification } = await createGoal.mutateAsync(input);
     toast.success(`Added the '${certification.name}' goal`);
     void navigate(paths.detail(certification.id));
   };
@@ -43,10 +48,14 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
   const { id = '' } = useParams();
   const loaded = useData(queryKeys.goal(id), () => loadOne(id));
   const navigate = useNavigate();
-  const invalidate = useInvalidate();
+  const updateGoal = useWrite(
+    (input: CertificationInput) => certificationApi.update(Number(id), input),
+    {
+      invalidate: [queryKeys.goals, queryKeys.tasks],
+    },
+  );
   const update = async (input: CertificationInput) => {
-    const { certification } = await certificationApi.update(Number(id), input);
-    void invalidate(queryKeys.goals, queryKeys.tasks);
+    const { certification } = await updateGoal.mutateAsync(input);
     toast.success('Saved');
     void navigate(paths.detail(certification.id));
   };

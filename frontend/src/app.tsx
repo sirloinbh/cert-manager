@@ -186,6 +186,8 @@ function Page({
   );
 }
 
+const tabBarClearance = 'calc(3.5rem + env(safe-area-inset-bottom) + 0.75rem)';
+
 function AppRoutes() {
   const health = useHealth();
   // Fetch the other pages' chunks once the first screen has settled.
@@ -276,7 +278,8 @@ function AppRoutes() {
         </AppShell>
         <BottomTabBarSpacer />
         <BottomTabBar primary={primaryNav} more={moreNav} />
-        <Toaster />
+        {/* Bottom toasts sit above the bottom tab bar (3.5rem plus the phone's safe area) instead of covering it. */}
+        <Toaster offset={{ bottom: tabBarClearance }} mobileOffset={{ bottom: tabBarClearance }} />
       </SignInGate>
     </BrowserRouter>
   );

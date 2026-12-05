@@ -33,11 +33,13 @@ import { formatDate } from '../lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
-import { useEditableData } from '../use-data';
+import { useEditableData, useWrite } from '../use-data';
 import { useSectionFocus } from '../use-section-focus';
 import { outcomeVariant, resultText } from './attempt-data';
 import { ExpiryLine } from './attempt-display';
 import { AttemptForm } from './attempt-form';
+
+type AttemptList = Awaited<ReturnType<typeof examAttemptApi.list>>;
 
 const loadAttempts = (id: string) => examAttemptApi.list(Number(id));
 
@@ -51,10 +53,53 @@ export function ExamAttempts({
   gradeScale: GradeScale | undefined;
   onMarkPassed: () => Promise<unknown>;
 }) {
-  const { loaded, data, reload } = useEditableData(
-    queryKeys.attempts(certification.id),
-    () => loadAttempts(String(certification.id)),
-    [queryKeys.latestAttempts],
+  const attemptsKey = queryKeys.attempts(certification.id);
+  const { loaded, data } = useEditableData(attemptsKey, () =>
+    loadAttempts(String(certification.id)),
+  );
+  const writes = { list: attemptsKey, invalidate: [queryKeys.latestAttempts] };
+  const saveAttempt = useWrite<
+    { attempt: ExamAttempt },
+    { attempt: ExamAttempt | null; input: ExamAttemptInput },
+    AttemptList
+  >(
+    async ({ attempt, input }) => {
+      const saved = attempt
+        ? await examAttemptApi.update(certification.id, attempt.id, input)
+        : await examAttemptApi.create(
+            certification.id,
+            input,
+            key.headersFor(`/api/certifications/${certification.id}/attempts`, input),
+          );
+      key.done();
+      return saved;
+    },
+    {
+      ...writes,
+      applied: (list, { attempt: saved }) => ({
+        ...list,
+        attempts: [saved, ...list.attempts.filter((item) => item.id !== saved.id)].sort(
+          (a, b) => b.examDate.localeCompare(a.examDate) || b.id - a.id,
+        ),
+      }),
+    },
+  );
+  const removeAttempt = useWrite<void, ExamAttempt, AttemptList>(
+    async (attempt) => {
+      try {
+        await examAttemptApi.remove(certification.id, attempt.id);
+      } catch (error) {
+        // Already gone counts as deleted; anything else keeps the dialog open with the reason.
+        if (!(error instanceof RequestError && error.status === 404)) throw error;
+      }
+    },
+    {
+      ...writes,
+      optimistic: (list, attempt) => ({
+        ...list,
+        attempts: list.attempts.filter((item) => item.id !== attempt.id),
+      }),
+    },
   );
   // The attempt stays while the dialog closes, so its title and form do not change as it fades out.
   const [editing, setEditing] = useState<{ open: boolean; attempt: ExamAttempt | null }>({
@@ -72,28 +117,13 @@ export function ExamAttempts({
   };
 
   const save = async (attempt: ExamAttempt | null, input: ExamAttemptInput) => {
-    let saved: ExamAttempt;
     setSaving(true);
     try {
-      ({ attempt: saved } = attempt
-        ? await examAttemptApi.update(certification.id, attempt.id, input)
-        : await examAttemptApi.create(
-            certification.id,
-            input,
-            key.headersFor(`/api/certifications/${certification.id}/attempts`, input),
-          ));
-      key.done();
+      await saveAttempt.mutateAsync({ attempt, input });
     } finally {
       setSaving(false);
     }
     setEditing({ open: false, attempt });
-    // What was saved shows even if reloading the list then fails.
-    reload((list) => ({
-      ...list,
-      attempts: [saved, ...list.attempts.filter((item) => item.id !== saved.id)].sort(
-        (a, b) => b.examDate.localeCompare(a.examDate) || b.id - a.id,
-      ),
-    }));
     toast.success('Saved the exam attempt');
     const newlyPassed = input.outcome === 'passed' && attempt?.outcome !== 'passed';
     if (newlyPassed && certification.status !== 'passed') setAskPassed(true);
@@ -101,20 +131,13 @@ export function ExamAttempts({
 
   const remove = async (attempt: ExamAttempt) => {
     try {
-      await examAttemptApi.remove(certification.id, attempt.id);
+      await removeAttempt.mutateAsync(attempt);
     } catch (error) {
-      // Already gone counts as deleted; anything else keeps the dialog open with the reason.
-      if (!(error instanceof RequestError && error.status === 404)) {
-        toast.error(errorText(error, 'Could not delete the attempt'));
-        throw error;
-      }
+      toast.error(errorText(error, 'Could not delete the attempt'));
+      throw error;
     }
     toast.success('Deleted the exam attempt');
     focus.afterRemoval();
-    reload((list) => ({
-      ...list,
-      attempts: list.attempts.filter((item) => item.id !== attempt.id),
-    }));
   };
 
   const addButton = (
