@@ -268,7 +268,12 @@ function AppRoutes() {
 
 export function App() {
   // One client for the whole app, kept in state so a re-render does not make a new one.
-  const [queryClient] = useState(() => createQueryClient());
+  const [queryClient] = useState(() =>
+    // Screen tests want a failed load to show its error at once, without the retry (lib/query.test.tsx covers it).
+    createQueryClient(
+      import.meta.env.MODE === 'test' ? { defaultOptions: { queries: { retry: false } } } : {},
+    ),
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <AppRoutes />

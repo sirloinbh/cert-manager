@@ -7,9 +7,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { RequestError } from './api';
 import { apiKey, createQueryClient, shouldRetry, useApiMutation, useApiQuery } from './query';
 
-// The shared test setup turns retries off for the screens; these tests check the real defaults.
-vi.unmock('./query');
-
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
 function setup(fetch: ReturnType<typeof vi.fn>, config = {}) {
