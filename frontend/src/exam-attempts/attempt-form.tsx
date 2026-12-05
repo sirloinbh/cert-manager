@@ -1,13 +1,13 @@
 import { type FormEvent, useId, useRef, useState } from 'react';
 
 import { type Certification } from '../certification-data';
+import { SaveButton } from '../components/save-button/save-button';
 import { Button } from '../components/ui/button';
 import { DialogClose, DialogFooter } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
-import { Spinner } from '../components/ui/spinner';
 import { Textarea } from '../components/ui/textarea';
 import {
   addMonths,
@@ -234,10 +234,7 @@ export function AttemptForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
-          {pending ? <Spinner size="sm" label="Saving" /> : null}
-          Save
-        </Button>
+        <SaveButton pending={pending}>Save</SaveButton>
       </DialogFooter>
     </form>
   );

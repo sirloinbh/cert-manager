@@ -378,8 +378,13 @@ test('a failed delete keeps the dialog open and says why above it', async () => 
 test('a goal that no longer exists says so instead of an empty page', async () => {
   fakeApi();
   open('/certifications/9');
-  expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Certification goal not found. It may have been deleted already.',
+  expect(await screen.findByRole('heading', { name: 'Goal not found' })).toBeInTheDocument();
+  expect(
+    screen.getByText('Certification goal not found. It may have been deleted already.'),
+  ).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Back to the certification list' })).toHaveAttribute(
+    'href',
+    '/certifications',
   );
 });
 

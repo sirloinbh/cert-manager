@@ -30,8 +30,10 @@ export function goalSummary(item: Certification, scales: GradeScale[]) {
 
 export const loadProgress = () => studyPlanApi.progress();
 
+export const isNotFound = (error: unknown) => error instanceof RequestError && error.status === 404;
+
 export function notFoundText(error: unknown) {
-  return error instanceof RequestError && error.status === 404
+  return isNotFound(error)
     ? 'Certification goal not found. It may have been deleted already.'
     : errorText(error, 'Could not load the certification goal');
 }

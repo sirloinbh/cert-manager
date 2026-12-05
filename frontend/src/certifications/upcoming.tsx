@@ -1,11 +1,10 @@
 import { Link } from 'react-router';
 
 import { type CertificationPaths, examCountdown, upcomingExams } from '../certification-data';
+import { ErrorState } from '../components/error-state/error-state';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
-import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { formatDate } from '../lib/format';
-import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
 import { loadList } from './shared-data';
@@ -24,11 +23,10 @@ export function UpcomingExams({ paths }: { paths: CertificationPaths }) {
       <CardContent className="flex flex-col gap-3">
         {loaded.state === 'loading' ? <SkeletonList rows={2} /> : null}
         {loaded.state === 'error' ? (
-          <Notice
-            notice={{
-              kind: 'error',
-              text: errorText(loaded.error, 'Could not load the target exams'),
-            }}
+          <ErrorState
+            error={loaded.error}
+            fallback="Could not load the target exams"
+            onRetry={loaded.retry}
           />
         ) : null}
         {loaded.state === 'ok' && exams.length === 0 ? (

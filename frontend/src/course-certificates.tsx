@@ -1,6 +1,7 @@
 import { GraduationCap } from 'lucide-react';
 import { type FormEvent, type MouseEvent, useId, useState } from 'react';
 
+import { SaveButton } from './components/save-button/save-button';
 import { Button } from './components/ui/button';
 import { ConfirmDialog } from './components/ui/confirm-dialog';
 import { DateField } from './components/ui/date-field';
@@ -19,7 +20,6 @@ import { Notice } from './components/ui/notice';
 import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
-import { Spinner } from './components/ui/spinner';
 import { Textarea } from './components/ui/textarea';
 import {
   type CourseCertificate,
@@ -201,10 +201,7 @@ function CertificateForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
-          {pending ? <Spinner size="sm" label="Saving" /> : null}
-          Save
-        </Button>
+        <SaveButton pending={pending}>Save</SaveButton>
       </DialogFooter>
     </form>
   );

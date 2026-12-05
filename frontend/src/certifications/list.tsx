@@ -9,14 +9,13 @@ import {
   groupByCategory,
   inView,
 } from '../certification-data';
+import { ErrorState } from '../components/error-state/error-state';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
-import { Notice } from '../components/ui/notice';
 import { PageHeader } from '../components/ui/page-header';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { SkeletonList } from '../components/ui/skeleton';
 import { AddIcon } from '../lib/icons';
-import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
@@ -48,11 +47,10 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
       <PageHeader title="Certifications" actions={addButton} />
       {loaded.state === 'loading' ? <SkeletonList rows={3} /> : null}
       {loaded.state === 'error' ? (
-        <Notice
-          notice={{
-            kind: 'error',
-            text: errorText(loaded.error, 'Could not load the goals'),
-          }}
+        <ErrorState
+          error={loaded.error}
+          fallback="Could not load the goals"
+          onRetry={loaded.retry}
         />
       ) : null}
       {loaded.state === 'ok' && loaded.data.certifications.length > 0 ? (

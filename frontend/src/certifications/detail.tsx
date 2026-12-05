@@ -8,6 +8,8 @@ import {
   type CertificationPaths,
   validityText,
 } from '../certification-data';
+import { ErrorState } from '../components/error-state/error-state';
+import { NotFoundPage } from '../components/not-found/not-found-page';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { Notice } from '../components/ui/notice';
@@ -26,7 +28,7 @@ import { type StudyStage } from '../study-plan-data';
 import { useData, useInvalidate } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
 import { ExamDate, StatusBadge } from './shared';
-import { loadOne, notFoundText } from './shared-data';
+import { isNotFound, loadOne, notFoundText } from './shared-data';
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
   return (
@@ -57,8 +59,18 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
         />
         {loaded.state === 'loading' ? (
           <SkeletonList rows={4} />
+        ) : isNotFound(loaded.error) ? (
+          <NotFoundPage
+            title="Goal not found"
+            message={notFoundText(loaded.error)}
+            backTo={{ to: paths.list, label: 'Back to the certification list' }}
+          />
         ) : (
-          <Notice notice={{ kind: 'error', text: notFoundText(loaded.error) }} />
+          <ErrorState
+            error={loaded.error}
+            fallback="Could not load the certification goal"
+            onRetry={loaded.retry}
+          />
         )}
       </section>
     );

@@ -1,12 +1,12 @@
 import { type FormEvent, useId, useState } from 'react';
 
 import { ProgressBar } from '../components/progress-bar/progress-bar';
+import { SaveButton } from '../components/save-button/save-button';
 import { Button } from '../components/ui/button';
 import { DialogClose, DialogFooter } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Notice } from '../components/ui/notice';
-import { Spinner } from '../components/ui/spinner';
 import { useNotice } from '../lib/use-notice';
 import { progress, type StudyTask } from '../study-plan-data';
 import { DateField } from './plan-edits';
@@ -88,10 +88,7 @@ export function ItemForm({
             Cancel
           </Button>
         </DialogClose>
-        <Button type="submit" disabled={pending} aria-busy={pending || undefined}>
-          {pending ? <Spinner size="sm" label="Saving" /> : null}
-          Save
-        </Button>
+        <SaveButton pending={pending}>Save</SaveButton>
       </DialogFooter>
     </form>
   );

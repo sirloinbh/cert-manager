@@ -2,15 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 
 import { certificationApi, type CertificationPaths } from './certification-data';
+import { ErrorState } from './components/error-state/error-state';
 import { addDays, weekDays, weekStart } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
-import { Notice } from './components/ui/notice';
 import { SkeletonList } from './components/ui/skeleton';
 import { formatDate } from './lib/format';
 import { plural } from './lib/format';
 import { ConfirmIcon } from './lib/icons';
-import { errorText } from './lib/use-notice';
 import { queryKeys } from './query-keys';
 import { studyPlanApi } from './study-plan-data';
 import { useData } from './use-data';
@@ -76,13 +75,12 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
       <CardContent className="flex flex-col gap-3">
         {!ready && !failed ? <SkeletonList rows={3} /> : null}
         {failed ? (
-          <Notice
-            notice={{
-              kind: 'error',
-              text: errorText(
-                tasks.state === 'error' ? tasks.error : goals.state === 'error' && goals.error,
-                'Could not load the week',
-              ),
+          <ErrorState
+            error={tasks.state === 'error' ? tasks.error : goals.state === 'error' && goals.error}
+            fallback="Could not load the week"
+            onRetry={() => {
+              if (tasks.state === 'error') tasks.retry();
+              if (goals.state === 'error') goals.retry();
             }}
           />
         ) : null}
@@ -161,13 +159,12 @@ export function Weeks({ today }: { today: string }) {
       <CardContent className="flex flex-col gap-3">
         {!weeks && !failed ? <SkeletonList rows={3} /> : null}
         {failed ? (
-          <Notice
-            notice={{
-              kind: 'error',
-              text: errorText(
-                tasks.state === 'error' ? tasks.error : goals.state === 'error' && goals.error,
-                'Could not load the weeks',
-              ),
+          <ErrorState
+            error={tasks.state === 'error' ? tasks.error : goals.state === 'error' && goals.error}
+            fallback="Could not load the weeks"
+            onRetry={() => {
+              if (tasks.state === 'error') tasks.retry();
+              if (goals.state === 'error') goals.retry();
             }}
           />
         ) : null}
@@ -215,11 +212,10 @@ export function PlanProgress({ paths }: { paths: CertificationPaths }) {
       <CardContent className="flex flex-col gap-3">
         {loaded.state === 'loading' ? <SkeletonList rows={2} /> : null}
         {loaded.state === 'error' ? (
-          <Notice
-            notice={{
-              kind: 'error',
-              text: errorText(loaded.error, 'Could not load the plan progress'),
-            }}
+          <ErrorState
+            error={loaded.error}
+            fallback="Could not load the plan progress"
+            onRetry={loaded.retry}
           />
         ) : null}
         {loaded.state === 'ok' && goals.length === 0 ? (
