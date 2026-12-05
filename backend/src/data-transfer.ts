@@ -13,7 +13,7 @@ export const exportVersion = 2;
 export const readableVersions = [1, 2] as const;
 
 /** The files of one backup together stay under this many bytes, so the file can still be imported (the import reads 64 MB). */
-export const maxBackupFileBytes = 40 * 1024 * 1024;
+const maxBackupFileBytes = 40 * 1024 * 1024;
 
 type Table = {
   /** The key in the JSON file and the name of the CSV file. */
@@ -138,7 +138,7 @@ export const exportTables: readonly Table[] = [
 type ExportTables = Record<string, Record<string, unknown>[]>;
 
 /** A course certificate whose file is not in the backup, and why. */
-export type MissingFile = { id: number; title: string; reason: string };
+type MissingFile = { id: number; title: string; reason: string };
 
 export type ExportFile = {
   version: number;

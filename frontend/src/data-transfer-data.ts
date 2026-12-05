@@ -2,7 +2,7 @@ import { requestJson } from './lib/api';
 // Backup of personal data (#210): the export addresses and the names shown for each table.
 // The tables and the file format are defined in backend/src/data-transfer.ts.
 
-export const exportJsonPath = '/api/data-transfer/export';
+const exportJsonPath = '/api/data-transfer/export';
 
 export const exportApi = {
   /** The whole backup file; it can be large because it carries the uploaded files. */
