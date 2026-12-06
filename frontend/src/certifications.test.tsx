@@ -2,7 +2,13 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeAll, expect, test } from 'vitest';
 
 import { App } from './app';
-import type { Certification } from './certification-data';
+import {
+  categoryLabels,
+  type Certification,
+  statusLabels,
+  validityLabels,
+} from './certification-data';
+import { addMonths, seoulToday } from './components/ui/date-fields';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { must } from './test/must';
@@ -80,7 +86,7 @@ function fakeApi(
       'POST',
       '/api/certifications',
       ({ body }) => {
-        if (!String(body?.['name'] ?? '').trim())
+        if (body?.['name'] === 'Server refuses')
           return reply(400, { error: 'Certification name is required' });
         const created = save(nextId++, body ?? {});
         store.push(created);
@@ -260,12 +266,20 @@ test('a new goal is saved with typed values, opens its detail and appears in the
   fireEvent.change(await screen.findByLabelText('Certification name'), {
     target: { value: 'AWS Solutions Architect – Associate' },
   });
-  fireEvent.change(screen.getByLabelText('Category'), { target: { value: 'dev' } });
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Category' })).getByRole('radio', {
+      name: categoryLabels.dev,
+    }),
+  );
   fireEvent.change(screen.getByLabelText('Issuer'), { target: { value: 'AWS' } });
   fireEvent.change(screen.getByLabelText('Target score'), { target: { value: '720' } });
   fireEvent.change(screen.getByLabelText('Target exam date'), { target: { value: '2027-03-01' } });
   expect(screen.queryByLabelText('Validity months')).toBeNull();
-  fireEvent.change(screen.getByLabelText('Validity'), { target: { value: 'months' } });
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Validity' })).getByRole('radio', {
+      name: validityLabels.months,
+    }),
+  );
   fireEvent.change(screen.getByLabelText('Validity months'), { target: { value: '36' } });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
 
@@ -299,9 +313,8 @@ test('a new goal is saved with typed values, opens its detail and appears in the
 test('empty optional fields are sent as not decided, and a server error keeps the form open', async () => {
   const { sent } = fakeApi();
   open('/certifications/new');
-  // The browser blocks an empty required name; whitespace reaches the server, which answers 400.
   fireEvent.change(await screen.findByLabelText('Certification name'), {
-    target: { value: '   ' },
+    target: { value: 'Server refuses' },
   });
   fireEvent.click(screen.getByRole('button', { name: 'Add' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Certification name is required');
@@ -329,9 +342,17 @@ test('editing replaces the goal and the detail shows the new values', async () =
   fireEvent.click(await screen.findByRole('link', { name: 'Edit' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Edit goal' })).toBeInTheDocument();
   expect(screen.getByLabelText('Certification name')).toHaveValue('토익');
-  expect(screen.getByLabelText('Validity months')).toHaveValue(24);
-  fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'registered' } });
-  fireEvent.change(screen.getByLabelText('Validity'), { target: { value: 'none' } });
+  expect(screen.getByLabelText('Validity months')).toHaveValue('24');
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Status' })).getByRole('radio', {
+      name: statusLabels.registered,
+    }),
+  );
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Validity' })).getByRole('radio', {
+      name: validityLabels.none,
+    }),
+  );
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
   expect(await screen.findByRole('heading', { level: 1, name: '토익' })).toBeInTheDocument();
@@ -414,4 +435,40 @@ test('the issuer field offers the issuers already used and still takes a new one
   expect(field).toHaveValue('YBM');
   fireEvent.change(field, { target: { value: 'Pearson' } });
   expect(field).toHaveValue('Pearson');
+});
+
+test('a form with problems lists them above, marks the fields and sends nothing (#287)', async () => {
+  const { sent } = fakeApi();
+  open('/certifications/new');
+  fireEvent.change(await screen.findByLabelText('Certification name'), {
+    target: { value: '   ' },
+  });
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Validity' })).getByRole('radio', {
+      name: validityLabels.months,
+    }),
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+  const summary = await screen.findByRole('region', { name: 'Fix these before saving' });
+  expect(summary).toHaveFocus();
+  expect(summary).toHaveTextContent('Certification name: Enter the certification name');
+  expect(summary).toHaveTextContent('Validity months: Enter the validity in whole months');
+  expect(screen.getByLabelText('Certification name')).toHaveAttribute('aria-invalid', 'true');
+  expect(sent.some((call) => call.method === 'POST')).toBe(false);
+  // Typing clears that field's message.
+  fireEvent.change(screen.getByLabelText('Certification name'), { target: { value: 'AWS' } });
+  expect(screen.getByLabelText('Certification name')).not.toHaveAttribute('aria-invalid');
+});
+
+test('the quick chips fill the exam date and the months field steps (#287)', async () => {
+  fakeApi();
+  open('/certifications/new');
+  fireEvent.click(await screen.findByRole('button', { name: 'In 3 months' }));
+  expect(screen.getByLabelText('Target exam date')).toHaveValue(addMonths(seoulToday(), 3));
+  expect(screen.getByRole('button', { name: 'In 3 months' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Increase target score' }));
+  expect(screen.getByLabelText('Target score')).toHaveValue('1');
 });

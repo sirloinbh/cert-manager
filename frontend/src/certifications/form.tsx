@@ -11,13 +11,21 @@ import {
   validityKinds,
   validityLabels,
 } from '../certification-data';
+import { ErrorSummary } from '../components/form-errors/error-summary';
 import { SaveButton } from '../components/save-button/save-button';
+import { StickyActionBar } from '../components/scroll-aids/sticky-action-bar';
 import { Button } from '../components/ui/button';
 import { Combobox } from '../components/ui/combobox';
+import { DateField } from '../components/ui/date-field';
+import { addMonths, seoulToday } from '../components/ui/date-fields';
+import { FieldError } from '../components/ui/field';
+import { invalidProps } from '../components/ui/field-props';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { NativeSelect } from '../components/ui/native-select';
 import { Notice } from '../components/ui/notice';
+import { NumberInput } from '../components/ui/number-input';
+import { SegmentedControl } from '../components/ui/segmented-control';
 import { Textarea } from '../components/ui/textarea';
 import { useNotice } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
@@ -25,6 +33,21 @@ import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
 import { FormState, toInput } from './form-data';
 import { loadList } from './shared-data';
+
+type Problems = { name?: string | undefined; validityMonths?: string | undefined };
+const problemLabels = { name: 'Certification name', validityMonths: 'Validity months' } as const;
+
+// What the server would refuse for sure, found first so the person sees it beside the field.
+function validate(form: FormState): Problems {
+  const found: Problems = {};
+  if (!form.name.trim()) found.name = 'Enter the certification name';
+  if (form.validityKind === 'months') {
+    const months = Number(form.validityMonths);
+    if (!form.validityMonths.trim() || !Number.isInteger(months) || months < 1)
+      found.validityMonths = 'Enter the validity in whole months, 1 or more';
+  }
+  return found;
+}
 
 export function FormFields({
   initial,
@@ -39,6 +62,9 @@ export function FormFields({
 }) {
   const [form, setForm] = useState(initial);
   const [pending, setPending] = useState(false);
+  // #287 Checked in the form before a request, so each problem is next to its field and listed above the form.
+  const [problems, setProblems] = useState<Problems>({});
+  const [attempts, setAttempts] = useState(0);
   const notice = useNotice();
   const id = useId();
   const { scales, failed, loaded } = useGradeScales();
@@ -54,6 +80,12 @@ export function FormFields({
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    const found = validate(form);
+    setProblems(found);
+    if (Object.keys(found).length > 0) {
+      setAttempts((count) => count + 1);
+      return;
+    }
     setPending(true);
     notice.clear();
     onSubmit(toInput(form)).catch((error: unknown) => {
@@ -65,9 +97,18 @@ export function FormFields({
   return (
     <form
       onSubmit={submit}
+      noValidate
       className="flex max-w-2xl flex-col gap-5"
       aria-busy={pending || undefined}
     >
+      <ErrorSummary
+        focusKey={attempts}
+        errors={(Object.keys(problems) as (keyof Problems)[]).map((name) => ({
+          name,
+          label: problemLabels[name],
+          message: problems[name] ?? '',
+        }))}
+      />
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>Certification name</Label>
         <Input
@@ -75,37 +116,32 @@ export function FormFields({
           required
           maxLength={200}
           value={form.name}
-          onChange={(e) => set('name')(e.target.value)}
+          onChange={(e) => {
+            set('name')(e.target.value);
+            setProblems((current) => ({ ...current, name: undefined }));
+          }}
+          {...invalidProps('name', problems.name)}
         />
+        <FieldError name="name">{problems.name}</FieldError>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-category`}>Category</Label>
-          <NativeSelect
-            id={`${id}-category`}
+          <span className="text-body-sm font-medium">Category</span>
+          <SegmentedControl
+            label="Category"
+            options={categories.map((value) => ({ value, label: categoryLabels[value] }))}
             value={form.category}
-            onChange={(e) => set('category')(e.target.value as FormState['category'])}
-          >
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {categoryLabels[value]}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={set('category')}
+          />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-status`}>Status</Label>
-          <NativeSelect
-            id={`${id}-status`}
+          <span className="text-body-sm font-medium">Status</span>
+          <SegmentedControl
+            label="Status"
+            options={statuses.map((value) => ({ value, label: statusLabels[value] }))}
             value={form.status}
-            onChange={(e) => set('status')(e.target.value as FormState['status'])}
-          >
-            {statuses.map((value) => (
-              <option key={value} value={value}>
-                {statusLabels[value]}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={set('status')}
+          />
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -130,14 +166,12 @@ export function FormFields({
           />
         </div>
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-score`}>Target score</Label>
-          <Input
-            id={`${id}-score`}
-            type="number"
-            inputMode="numeric"
+          <span className="text-body-sm font-medium">Target score</span>
+          <NumberInput
+            label="Target score"
             min={0}
             value={form.targetScore}
-            onChange={(e) => set('targetScore')(e.target.value)}
+            onValueChange={set('targetScore')}
           />
         </div>
       </div>
@@ -194,42 +228,56 @@ export function FormFields({
         ) : null}
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${id}-date`}>Target exam date</Label>
-        <Input
-          id={`${id}-date`}
-          type="date"
+        <span className="text-body-sm font-medium">Target exam date</span>
+        <DateField
+          label="Target exam date"
           className="sm:max-w-60"
           value={form.targetExamDate}
-          onChange={(e) => set('targetExamDate')(e.target.value)}
+          min={seoulToday()}
+          onValueChange={set('targetExamDate')}
         />
+        <div role="group" aria-label="Quick exam dates" className="flex flex-wrap gap-2">
+          {[1, 3, 6].map((months) => {
+            const day = addMonths(seoulToday(), months);
+            return (
+              <Button
+                key={months}
+                type="button"
+                size="sm"
+                variant={form.targetExamDate === day ? 'default' : 'outline'}
+                aria-pressed={form.targetExamDate === day}
+                onClick={() => set('targetExamDate')(day)}
+              >
+                {`In ${months} ${months === 1 ? 'month' : 'months'}`}
+              </Button>
+            );
+          })}
+        </div>
       </div>
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${id}-validity`}>Validity</Label>
-          <NativeSelect
-            id={`${id}-validity`}
+          <span className="text-body-sm font-medium">Validity</span>
+          <SegmentedControl
+            label="Validity"
+            options={validityKinds.map((value) => ({ value, label: validityLabels[value] }))}
             value={form.validityKind}
-            onChange={(e) => set('validityKind')(e.target.value as FormState['validityKind'])}
-          >
-            {validityKinds.map((value) => (
-              <option key={value} value={value}>
-                {validityLabels[value]}
-              </option>
-            ))}
-          </NativeSelect>
+            onValueChange={set('validityKind')}
+          />
         </div>
         {form.validityKind === 'months' ? (
           <div className="flex flex-col gap-2">
-            <Label htmlFor={`${id}-months`}>Validity months</Label>
-            <Input
-              id={`${id}-months`}
-              type="number"
-              inputMode="numeric"
+            <span className="text-body-sm font-medium">Validity months</span>
+            <NumberInput
+              label="Validity months"
               min={1}
-              required
               value={form.validityMonths}
-              onChange={(e) => set('validityMonths')(e.target.value)}
+              onValueChange={(value) => {
+                set('validityMonths')(value);
+                setProblems((current) => ({ ...current, validityMonths: undefined }));
+              }}
+              {...invalidProps('validityMonths', problems.validityMonths)}
             />
+            <FieldError name="validityMonths">{problems.validityMonths}</FieldError>
           </div>
         ) : null}
       </div>
@@ -244,12 +292,12 @@ export function FormFields({
         />
       </div>
       <Notice notice={notice.notice} />
-      <div className="flex flex-wrap gap-2">
+      <StickyActionBar label="Save the goal" className="bottom-14 sm:bottom-0 sm:justify-start">
         <SaveButton pending={pending}>{submitLabel}</SaveButton>
         <Button asChild variant="outline">
           <Link to={cancelTo}>Cancel</Link>
         </Button>
-      </div>
+      </StickyActionBar>
     </form>
   );
 }
