@@ -9,6 +9,13 @@ export const outcomeVariant: Record<Outcome, 'secondary' | 'success' | 'destruct
     scored: 'secondary',
   };
 
+export const outcomeTone: Record<Outcome, 'default' | 'success' | 'destructive'> = {
+  waiting: 'default',
+  passed: 'success',
+  failed: 'destructive',
+  scored: 'default',
+};
+
 export const expiryVariant: Record<ExpiryState, 'outline' | 'success' | 'warning' | 'destructive'> =
   {
     none: 'outline',

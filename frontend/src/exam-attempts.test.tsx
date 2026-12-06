@@ -500,3 +500,31 @@ test('deleting the only attempt still offers adding one when reloading fails', a
   expect(await screen.findByText('Could not reload')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add attempt' })).toBeInTheDocument();
 });
+
+test('the validity bar fills with the days gone, and the expiry state stays in words (#291)', async () => {
+  fakeApi({
+    latest: [
+      {
+        ...attempt({ id: 2, examDate: '2026-01-01', expiresOn: '2027-01-01', daysUntilExpiry: 31 }),
+        name: 'AWS CP',
+        validityKind: 'months' as const,
+      },
+    ],
+  });
+  window.history.pushState({}, '', '/dashboard');
+  render(<App />);
+  const card = (await screen.findByText('Expiring soon', { selector: 'h2' })).closest(
+    '[data-slot="card"]',
+  ) as HTMLElement;
+  const bar = await waitFor(() => {
+    const found = card.querySelector('[data-slot="validity-bar"]');
+    if (!found) throw new Error('no bar yet');
+    return found;
+  });
+  // 365 days in all, 31 left: 334 of 365 gone is 91.5, shown as 92 percent.
+  expect(bar.firstElementChild).toHaveStyle({ width: '92%' });
+  expect(bar).toHaveAttribute('aria-hidden', 'true');
+  expect(
+    within(card).getByText('Expiring soon', { selector: '[data-slot="badge"]' }),
+  ).toBeInTheDocument();
+});

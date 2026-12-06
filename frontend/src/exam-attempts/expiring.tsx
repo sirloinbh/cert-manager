@@ -8,7 +8,7 @@ import { examAttemptApi, expiringSoon, expiryState } from '../exam-attempt-data'
 import { formatDate } from '../lib/format';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
-import { ExpiryBadge } from './attempt-display';
+import { ExpiryBadge, ValidityBar } from './attempt-display';
 
 const loadLatest = () => examAttemptApi.latest();
 
@@ -59,6 +59,10 @@ export function ExpiringCertifications({ paths }: { paths: CertificationPaths })
                       ? null
                       : ` · ${deadlineCountdown(attempt.daysUntilExpiry)}`}
                   </span>
+                  <ValidityBar
+                    attempt={attempt}
+                    state={expiryState(attempt, attempt.validityKind) ?? 'soon'}
+                  />
                 </div>
                 <ExpiryBadge state={expiryState(attempt, attempt.validityKind) ?? 'soon'} />
               </li>
