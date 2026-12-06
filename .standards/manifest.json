@@ -1,5 +1,5 @@
 {
-  "centralSha": "97df7ae3b8cb66667ebed1b1a1f015f91cc363a6",
+  "centralSha": "fa6c35fb2880d2a139c91cafdc1bf99142b0eedc",
   "profile": "app",
   "project": "cert-manager",
   "files": {
@@ -145,7 +145,7 @@
     },
     ".github/workflows/ci.yml": {
       "mode": "full",
-      "sha256": "7e704cf558fd491445da0323fe406ac5b3ffbfb45f06458f51d718d0396a921a",
+      "sha256": "d3f659fc970df8164697901c7279c2eec59fbb5b85de56197f0ce78f8cdcbead",
       "source": "templates/app/.github/workflows/ci.yml.tmpl"
     },
     ".gitignore": {
@@ -491,7 +491,7 @@
     },
     "deploy/report.sh": {
       "mode": "full",
-      "sha256": "8472250d4b31388596cab9bef57f8c5ea1c52f2fa1a93b066705734e11c36a10",
+      "sha256": "8fb342517f1c60c734e2f26e2b1dcbb0c1aa4adb9d35b8aad5f57bff88b52a82",
       "source": "templates/deploy/deploy/report.sh.tmpl"
     },
     "deploy/report.timer": {
