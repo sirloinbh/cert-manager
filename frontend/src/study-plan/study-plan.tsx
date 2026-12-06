@@ -1,7 +1,9 @@
 import { ListChecks } from 'lucide-react';
-import { type MouseEvent, useEffect, useId, useState } from 'react';
+import { type MouseEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { type Certification, examCountdown } from '../certification-data';
+import { SortableList } from '../components/sortable/sortable';
+import { toastWithUndo } from '../components/toasts/toasts';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import {
@@ -42,6 +44,7 @@ import {
   withoutTask,
   withStage,
   withTask,
+  withTaskOrder,
 } from './plan-edits';
 import { TaskRow } from './task-row';
 
@@ -83,6 +86,11 @@ export function StudyPlan({
       ...writes,
       applied: (plan, saved) => withTask(saved.task)(plan),
     },
+  );
+  // #289 A drop shows at once and goes back when the save fails.
+  const reorder = useWrite<void, { stageId: number; ids: number[] }, Plan>(
+    ({ stageId, ids }) => studyPlanApi.reorderTasks(stageId, ids).then(() => undefined),
+    { ...writes, optimistic: (plan, { stageId, ids }) => withTaskOrder(stageId, ids)(plan) },
   );
   const shownStages = data?.stages;
   useEffect(() => onPlanChange?.(shownStages), [onPlanChange, shownStages]);
@@ -169,8 +177,59 @@ export function StudyPlan({
     }
   };
 
+  // #289 A deleted task is hidden at once and really deleted when its Undo toast goes away. `pending` keeps the deletes
+  // still waiting, so leaving the page does not lose them.
+  const [hidden, setHidden] = useState<Set<number>>(new Set());
+  const pending = useRef(new Map<number, () => void>());
+  const unhide = (id: number) => {
+    pending.current.delete(id);
+    setHidden((current) => new Set([...current].filter((value) => value !== id)));
+  };
+  const deleteTask = (task: StudyTask) => {
+    const commit = () => {
+      if (!pending.current.delete(task.id)) return;
+      removeItem
+        .mutateAsync({
+          request: () => studyPlanApi.removeTask(task.id),
+          change: withoutTask(task.id),
+        })
+        .catch((error: unknown) => {
+          unhide(task.id);
+          toast.error(errorText(error, 'Could not delete'));
+        });
+    };
+    pending.current.set(task.id, commit);
+    setHidden((current) => new Set(current).add(task.id));
+    focus.afterRemoval();
+    toastWithUndo({
+      message: `Deleted '${task.title}'`,
+      onUndo: () => unhide(task.id),
+      onExpire: commit,
+    });
+  };
+  useEffect(() => {
+    const waiting = pending.current;
+    return () => {
+      for (const commit of [...waiting.values()]) commit();
+    };
+  }, []);
+  const moveTasks = (stage: StudyStage, next: StudyTask[]) => {
+    const ids = [
+      ...next.map((task) => task.id),
+      ...(data?.stages.find((item) => item.id === stage.id)?.tasks ?? [])
+        .map((task) => task.id)
+        .filter((id) => hidden.has(id)),
+    ];
+    reorder.mutateAsync({ stageId: stage.id, ids }).catch((error: unknown) => {
+      toast.error(errorText(error, 'Could not move the task'));
+    });
+  };
+
   // A check shows at once from `checking`, and goes back by itself when the save fails.
-  const stages = withChoices(data?.stages ?? [], checking);
+  const stages = withChoices(data?.stages ?? [], checking).map((stage) => ({
+    ...stage,
+    tasks: stage.tasks.filter((task) => !hidden.has(task.id)),
+  }));
   const allTasks = stages.flatMap((stage) => stage.tasks);
   const { target } = editing;
   const addStage = (
@@ -267,24 +326,22 @@ export function StudyPlan({
               </div>
               <ProgressLine label={`${stage.title} progress`} tasks={stage.tasks} />
               {stage.tasks.length > 0 ? (
-                <ul className="flex flex-col divide-y">
-                  {stage.tasks.map((task) => (
+                <SortableList
+                  label={`Tasks of ${stage.title}`}
+                  items={stage.tasks}
+                  getId={(task) => String(task.id)}
+                  getLabel={(task) => task.title}
+                  onChange={(next) => moveTasks(stage, next)}
+                  renderItem={(task) => (
                     <TaskRow
-                      key={task.id}
                       task={task}
                       busy={checking[task.id] !== undefined}
                       onCheck={(completed) => void setCompleted(task, completed)}
                       onEdit={(event) => open(event, { kind: 'task', stage, task })}
-                      onRemove={() =>
-                        remove(
-                          () => studyPlanApi.removeTask(task.id),
-                          withoutTask(task.id),
-                          'Deleted the task',
-                        )
-                      }
+                      onRemove={() => deleteTask(task)}
                     />
-                  ))}
-                </ul>
+                  )}
+                />
               ) : null}
               <Button
                 variant="outline"
