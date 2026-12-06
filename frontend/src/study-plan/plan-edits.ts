@@ -35,6 +35,18 @@ export const withNewTask = (saved: StudyTask) => (plan: Plan) => ({
     stage.id === saved.stageId ? { ...stage, tasks: [...stage.tasks, saved] } : stage,
   ),
 });
+/** A stage's tasks in the given id order (#289); ids that are not in the list keep their place at the end. */
+export const withTaskOrder = (stageId: number, ids: number[]) => (plan: Plan) => ({
+  ...plan,
+  stages: plan.stages.map((stage) => {
+    if (stage.id !== stageId) return stage;
+    const rank = (id: number) => {
+      const place = ids.indexOf(id);
+      return place < 0 ? ids.length : place;
+    };
+    return { ...stage, tasks: [...stage.tasks].sort((a, b) => rank(a.id) - rank(b.id)) };
+  }),
+});
 export const withTask = (saved: StudyTask) => (plan: Plan) => ({
   ...plan,
   stages: plan.stages.map((stage) => ({
