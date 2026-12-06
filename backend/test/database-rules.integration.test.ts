@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { Pool } from 'pg';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test('the database refuses an invalid attempt row', { skip: !url }, async (t) => {

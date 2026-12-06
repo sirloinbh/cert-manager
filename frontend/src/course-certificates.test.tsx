@@ -5,6 +5,7 @@ import { App } from './app';
 import type { CourseCertificate } from './course-certificate-data';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -56,7 +57,7 @@ function fakeApi(
         const created = record({
           ...(body as Partial<CourseCertificate>),
           id: nextId++,
-          title: String(body?.title),
+          title: String(body?.['title']),
         });
         store = [created, ...store];
         return reply(201, { courseCertificate: created });
@@ -93,7 +94,7 @@ function fakeApi(
         const updated = record({
           ...(body as Partial<CourseCertificate>),
           id,
-          title: String(body?.title),
+          title: String(body?.['title']),
           fileType: store.find((item) => item.id === id)?.fileType ?? null,
         });
         store = store.map((item) => (item.id === id ? updated : item));
@@ -153,7 +154,7 @@ test('saved certificates show as cards in the order given, with details and work
   open();
   const titles = await screen.findAllByRole('heading', { level: 2 });
   expect(titles.map((heading) => heading.textContent)).toEqual(['Complete React', 'SQL Basics']);
-  const card = titles[0].closest('li')!;
+  const card = must(titles[0]).closest('li')!;
   expect(card).toHaveTextContent('Udemy · 24 hours');
   expect(card).toHaveTextContent('Sep 12, 2026');
   expect(card).toHaveTextContent('Hooks and testing');
@@ -165,7 +166,7 @@ test('saved certificates show as cards in the order given, with details and work
     'href',
     'https://udemy.com/course/react',
   );
-  const other = titles[1].closest('li')!;
+  const other = must(titles[1]).closest('li')!;
   expect(other).toHaveTextContent('Coursera · 1 hour');
   expect(within(other).queryByRole('link')).toBeNull();
 });
@@ -188,7 +189,7 @@ test('a new certificate is sent with typed values and appears first', async () =
   const { sent } = fakeApi([sql]);
   open();
   await screen.findByText('SQL Basics');
-  fireEvent.click(screen.getAllByRole('button', { name: 'Add certificate' })[0]);
+  fireEvent.click(must(screen.getAllByRole('button', { name: 'Add certificate' })[0]));
   const dialog = await screen.findByRole('dialog', { name: 'Add course certificate' });
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Docker Mastery' } });
   fireEvent.change(within(dialog).getByLabelText('Provider'), { target: { value: 'Udemy' } });
@@ -234,7 +235,7 @@ test('editing fills the form with the saved values and replaces the card', async
 test('a rejected save keeps the form open with what was typed and says why', async () => {
   fakeApi([], { saveError: 'Hours must be a whole number' });
   open();
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  fireEvent.click(must((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]));
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'X' } });
   fireEvent.change(within(dialog).getByLabelText('Completion date'), {
@@ -288,7 +289,7 @@ test('an uploaded image shows as a preview and a PDF as a link', async () => {
 test('a file chosen on a new certificate is uploaded after it is saved and shows at once', async () => {
   const { sent } = fakeApi();
   open();
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  fireEvent.click(must((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]));
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Photo cert' } });
   fireEvent.change(within(dialog).getByLabelText('Completion date'), {
@@ -307,7 +308,7 @@ test('a file chosen on a new certificate is uploaded after it is saved and shows
 test('a file of another type or over 5 MB is refused before anything is sent', async () => {
   const { sent } = fakeApi();
   open();
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  fireEvent.click(must((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]));
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'Big' } });
   fireEvent.change(within(dialog).getByLabelText('Completion date'), {
@@ -333,7 +334,7 @@ test('a file of another type or over 5 MB is refused before anything is sent', a
 test('when the file cannot be stored the record is still saved and the reason is shown', async () => {
   fakeApi([], { fileError: 'File storage is not set up' });
   open();
-  fireEvent.click((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]);
+  fireEvent.click(must((await screen.findAllByRole('button', { name: 'Add certificate' }))[0]));
   const dialog = await screen.findByRole('dialog');
   fireEvent.change(within(dialog).getByLabelText('Title'), { target: { value: 'No bucket' } });
   fireEvent.change(within(dialog).getByLabelText('Completion date'), {

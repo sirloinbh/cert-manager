@@ -15,6 +15,10 @@ export function ErrorState({
   className?: string;
 }) {
   return (
-    <LoadFailed message={errorText(error, fallback)} onRetry={onRetry} className={className} />
+    <LoadFailed
+      message={errorText(error, fallback)}
+      {...(onRetry ? { onRetry } : {})}
+      {...(className === undefined ? {} : { className })}
+    />
   );
 }

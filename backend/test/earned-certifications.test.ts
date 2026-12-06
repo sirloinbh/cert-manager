@@ -86,7 +86,7 @@ async function call(scope: string, body: unknown = {}) {
 test('the portfolio tool returns earned certifications and course certificates in one shape', async () => {
   const { status, data, queries } = await call('cert-manager:read', { limit: 5 });
   assert.equal(status, 200);
-  assert.deepEqual(data.result, {
+  assert.deepEqual(data['result'], {
     today,
     certifications: [earned],
     courseCertificates: [course],

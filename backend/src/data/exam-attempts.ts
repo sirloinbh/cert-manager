@@ -15,7 +15,7 @@ export type AttemptInput = {
   outcome: Outcome;
   score: number | null;
   grade: string | null;
-  expiresOn?: string | null;
+  expiresOn?: string | null | undefined;
   memo: string;
 };
 

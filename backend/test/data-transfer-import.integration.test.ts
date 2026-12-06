@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Rows = Record<string, Record<string, unknown>[]>;
 type Result = Record<string, { added: number; skipped: number }>;
@@ -40,7 +40,7 @@ test(
         },
       });
       assert.equal(goal.status, 201, JSON.stringify(goal.data));
-      const goalId = (goal.data.certification as { id: number }).id;
+      const goalId = (goal.data['certification'] as { id: number }).id;
       const attempt = await call(`/api/certifications/${goalId}/attempts`, {
         method: 'POST',
         body: { examDate: '2027-05-01' },
@@ -50,7 +50,7 @@ test(
         method: 'POST',
         body: { title: 'Stage A', startDate: '2027-03-01', endDate: '2027-04-01' },
       });
-      const stageId = (stage.data.stage as { id: number }).id;
+      const stageId = (stage.data['stage'] as { id: number }).id;
       for (const title of ['Task 1', 'Task 2']) {
         const task = await call(`/api/study-stages/${stageId}/tasks`, {
           method: 'POST',
@@ -70,21 +70,25 @@ test(
         tables: Rows;
       };
       const goalIds = new Set(
-        exported.tables.certifications!.filter((row) => row.name === mark).map((row) => row.id),
+        exported.tables['certifications']!.filter((row) => row['name'] === mark).map(
+          (row) => row['id'],
+        ),
       );
       const stageIds = new Set(
-        exported.tables
-          .studyStages!.filter((row) => goalIds.has(row.certificationId))
-          .map((row) => row.id),
+        exported.tables['studyStages']!.filter((row) => goalIds.has(row['certificationId'])).map(
+          (row) => row['id'],
+        ),
       );
       const mine: Rows = {
-        certifications: exported.tables.certifications!.filter((row) => goalIds.has(row.id)),
-        examAttempts: exported.tables.examAttempts!.filter((row) =>
-          goalIds.has(row.certificationId),
+        certifications: exported.tables['certifications']!.filter((row) => goalIds.has(row['id'])),
+        examAttempts: exported.tables['examAttempts']!.filter((row) =>
+          goalIds.has(row['certificationId']),
         ),
-        studyStages: exported.tables.studyStages!.filter((row) => goalIds.has(row.certificationId)),
-        studyTasks: exported.tables.studyTasks!.filter((row) => stageIds.has(row.stageId)),
-        userActions: exported.tables.userActions!.filter((row) => row.title === mark),
+        studyStages: exported.tables['studyStages']!.filter((row) =>
+          goalIds.has(row['certificationId']),
+        ),
+        studyTasks: exported.tables['studyTasks']!.filter((row) => stageIds.has(row['stageId'])),
+        userActions: exported.tables['userActions']!.filter((row) => row['title'] === mark),
       };
       assert.deepEqual(
         Object.values(mine).map((rows) => rows.length),
@@ -101,23 +105,29 @@ test(
             return rest;
           });
         const goalNow = new Set(
-          read.tables.certifications!.filter((row) => row.name === mark).map((row) => row.id),
+          read.tables['certifications']!.filter((row) => row['name'] === mark).map(
+            (row) => row['id'],
+          ),
         );
         const stageNow = new Set(
-          read.tables
-            .studyStages!.filter((row) => goalNow.has(row.certificationId))
-            .map((row) => row.id),
+          read.tables['studyStages']!.filter((row) => goalNow.has(row['certificationId'])).map(
+            (row) => row['id'],
+          ),
         );
         return {
-          certifications: strip(read.tables.certifications!.filter((row) => row.name === mark)),
+          certifications: strip(
+            read.tables['certifications']!.filter((row) => row['name'] === mark),
+          ),
           examAttempts: strip(
-            read.tables.examAttempts!.filter((row) => goalNow.has(row.certificationId)),
+            read.tables['examAttempts']!.filter((row) => goalNow.has(row['certificationId'])),
           ),
           studyStages: strip(
-            read.tables.studyStages!.filter((row) => goalNow.has(row.certificationId)),
+            read.tables['studyStages']!.filter((row) => goalNow.has(row['certificationId'])),
           ),
-          studyTasks: strip(read.tables.studyTasks!.filter((row) => stageNow.has(row.stageId))),
-          userActions: strip(read.tables.userActions!.filter((row) => row.title === mark)),
+          studyTasks: strip(
+            read.tables['studyTasks']!.filter((row) => stageNow.has(row['stageId'])),
+          ),
+          userActions: strip(read.tables['userActions']!.filter((row) => row['title'] === mark)),
         };
       };
       const before = await content();
@@ -127,7 +137,7 @@ test(
       await pool.query(`DELETE FROM user_actions WHERE title = $1`, [mark]);
       const restored = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(restored.status, 200, JSON.stringify(restored.data));
-      const added = restored.data.result as Result;
+      const added = restored.data['result'] as Result;
       assert.deepEqual(
         Object.values(tablesOnly(added)).map((table) => table.added),
         [1, 1, 1, 2, 1, 0],
@@ -139,7 +149,7 @@ test(
       const again = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(again.status, 200, JSON.stringify(again.data));
       assert.deepEqual(
-        Object.values(tablesOnly(again.data.result as Result)).map((table) => [
+        Object.values(tablesOnly(again.data['result'] as Result)).map((table) => [
           table.added,
           table.skipped,
         ]),
@@ -153,7 +163,7 @@ test(
         ],
       );
       const now = await content();
-      assert.equal(now.certifications[0]!.memo, 'edited later');
+      assert.equal(now.certifications[0]!['memo'], 'edited later');
       assert.equal(now.studyTasks.length, 2);
     });
   },

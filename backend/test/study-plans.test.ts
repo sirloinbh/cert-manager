@@ -179,14 +179,14 @@ test('invalid input is a Korean 400 and never reaches the database', async () =>
     for (const [path, body, message] of cases) {
       const { status, data } = await call(path, { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), new RegExp(message));
+      assert.match(String(data['error']), new RegExp(message));
     }
     const completion = await call('/api/study-tasks/9/completion', {
       method: 'PATCH',
       body: { completed: 'yes' },
     });
     assert.equal(completion.status, 400);
-    assert.match(String(completion.data.error), /Completed must be/);
+    assert.match(String(completion.data['error']), /Completed must be/);
   });
   assert.equal(queries.length, 0);
 });

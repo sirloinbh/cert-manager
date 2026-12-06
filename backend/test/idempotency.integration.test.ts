@@ -5,8 +5,9 @@ import { Pool } from 'pg';
 
 import { purgeExpiredKeys } from '../src/standard/idempotency.js';
 import { withApi } from './helpers.js';
+import { must } from './must.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #282 One Idempotency-Key, one record: a create sent twice after a lost answer adds one row.
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
@@ -19,12 +20,14 @@ test('a course certificate sent twice with one key is added once', { skip: !url 
   });
   const count = async () =>
     Number(
-      (
-        await pool.query<{ n: string }>(
-          'SELECT count(*) AS n FROM course_certificates WHERE title LIKE $1',
-          [`${mark}%`],
-        )
-      ).rows[0].n,
+      must(
+        (
+          await pool.query<{ n: string }>(
+            'SELECT count(*) AS n FROM course_certificates WHERE title LIKE $1',
+            [`${mark}%`],
+          )
+        ).rows[0],
+      ).n,
     );
   const body = { title: `${mark} one`, completedOn: '2027-01-10', provider: 'Udemy', hours: 3 };
 

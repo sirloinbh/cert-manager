@@ -44,7 +44,7 @@ export async function withApi(
           ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
           ...init.headers,
         },
-        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+        ...(init.body === undefined ? {} : { body: JSON.stringify(init.body) }),
       });
       // 204 No Content has no body.
       const text = await response.text();

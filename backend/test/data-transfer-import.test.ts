@@ -5,7 +5,7 @@ import type { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-type Query = { text: string; values?: unknown[] };
+type Query = { text: string; values?: unknown[] | undefined };
 
 // A fake connection that records every query. `fail` makes the INSERT that contains this text throw.
 function fakePool(options: { fail?: string } = {}) {
@@ -99,7 +99,7 @@ async function refused(body: unknown, message: RegExp) {
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'POST', body });
     assert.equal(status, 400, JSON.stringify(data));
-    assert.match(String(data.error), message);
+    assert.match(String(data['error']), message);
   });
   assert.equal(connected(), 0);
 }
@@ -134,10 +134,10 @@ test('a valid file is written in one transaction, parents before children', asyn
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'POST', body: file() });
     assert.equal(status, 200, JSON.stringify(data));
-    const result = data.result as Record<string, { added: number; skipped: number }>;
-    assert.deepEqual(result.certifications, { added: 1, skipped: 0 });
-    assert.deepEqual(result.studyStages, { added: 1, skipped: 0 });
-    assert.deepEqual(result.studyTasks, { added: 1, skipped: 0 });
+    const result = data['result'] as Record<string, { added: number; skipped: number }>;
+    assert.deepEqual(result['certifications'], { added: 1, skipped: 0 });
+    assert.deepEqual(result['studyStages'], { added: 1, skipped: 0 });
+    assert.deepEqual(result['studyTasks'], { added: 1, skipped: 0 });
   });
   const texts = queries.map((query) => query.text.trim());
   assert.equal(texts[0], 'BEGIN');
@@ -213,12 +213,12 @@ test('a course certificate that breaks a rule of the app is refused', async () =
 test('a file exported before course certificates existed still imports', async () => {
   const { pool } = fakePool();
   const old = file();
-  delete (old.tables as Record<string, unknown>).courseCertificates;
+  delete (old.tables as Record<string, unknown>)['courseCertificates'];
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'POST', body: old });
     assert.equal(status, 200, JSON.stringify(data));
-    const result = data.result as Record<string, { added: number; skipped: number }>;
-    assert.deepEqual(result.courseCertificates, { added: 0, skipped: 0 });
+    const result = data['result'] as Record<string, { added: number; skipped: number }>;
+    assert.deepEqual(result['courseCertificates'], { added: 0, skipped: 0 });
   });
 });
 
@@ -230,8 +230,8 @@ test('a course certificate is added when its title, provider and date are new', 
       body: file({ courseCertificates: [course] }),
     });
     assert.equal(status, 200, JSON.stringify(data));
-    const result = data.result as Record<string, { added: number; skipped: number }>;
-    assert.deepEqual(result.courseCertificates, { added: 1, skipped: 0 });
+    const result = data['result'] as Record<string, { added: number; skipped: number }>;
+    assert.deepEqual(result['courseCertificates'], { added: 1, skipped: 0 });
   });
   assert.ok(queries.some((query) => /INSERT INTO course_certificates/.test(query.text)));
 });
@@ -261,7 +261,7 @@ test('a file without a Level section runs no Level query and answers no Level re
   await withApi(pool, async (call) => {
     const { status, data } = await call(path, { method: 'POST', body: file() });
     assert.equal(status, 200, JSON.stringify(data));
-    assert.equal((data.result as Record<string, unknown>).level, undefined);
+    assert.equal((data['result'] as Record<string, unknown>)['level'], undefined);
   });
   assert.ok(queries.every((query) => !/goal_settings|level_plans/.test(query.text)));
 });
@@ -274,7 +274,7 @@ test('a Level section is restored in the same transaction, in merge mode', async
       body: file({}, { level: emptyLevel }),
     });
     assert.equal(status, 200, JSON.stringify(data));
-    assert.equal((data.result as { level: { restored: boolean } }).level.restored, true);
+    assert.equal((data['result'] as { level: { restored: boolean } }).level.restored, true);
   });
   const texts = queries.map((query) => query.text);
   const lock = texts.findIndex((text) => /LOCK TABLE goal_settings/.test(text));
@@ -306,7 +306,7 @@ test('a version 1 file and a version 2 file without files both import', async ()
         body: file({ courseCertificates: [{ ...course, fileType: 'image/png' }] }, { version }),
       });
       assert.equal(status, 200, JSON.stringify(data));
-      assert.deepEqual((data.result as { files: unknown }).files, { restored: 0, failed: [] });
+      assert.deepEqual((data['result'] as { files: unknown }).files, { restored: 0, failed: [] });
     });
   }
 });
@@ -323,7 +323,7 @@ test('the file of a newly added certificate goes back into storage and onto its 
         body: file({ courseCertificates: [withFile] }, { version: 2 }),
       });
       assert.equal(status, 200, JSON.stringify(data));
-      assert.deepEqual((data.result as { files: unknown }).files, { restored: 1, failed: [] });
+      assert.deepEqual((data['result'] as { files: unknown }).files, { restored: 1, failed: [] });
     },
     { storage },
   );
@@ -344,7 +344,7 @@ test('without file storage the record is added and the file is reported as not r
       body: file({ courseCertificates: [withFile] }, { version: 2 }),
     });
     assert.equal(status, 200, JSON.stringify(data));
-    const result = data.result as { courseCertificates: unknown; files: unknown };
+    const result = data['result'] as { courseCertificates: unknown; files: unknown };
     assert.deepEqual(result.courseCertificates, { added: 1, skipped: 0 });
     assert.deepEqual(result.files, {
       restored: 0,

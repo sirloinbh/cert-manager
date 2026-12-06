@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Result = { title: string; href: string; kind: string; snippet?: string };
 
@@ -25,18 +25,18 @@ test(
       await pool.end();
     });
     await withApi(pool, async (call) => {
-      const found = (await call(`/api/search?q=${tag.toUpperCase()}`)).data.results as Result[];
+      const found = (await call(`/api/search?q=${tag.toUpperCase()}`)).data['results'] as Result[];
       assert.deepEqual(
         found.map((r) => r.href),
         [`/certifications/${cert.rows[0]?.id}`],
       );
       assert.equal(found[0]?.snippet, 'dev · Acme');
-      const both = (await call(`/api/search?q=${tag}%20acme`)).data.results as Result[];
+      const both = (await call(`/api/search?q=${tag}%20acme`)).data['results'] as Result[];
       assert.deepEqual(
         both.map((r) => r.title),
         [`${tag} cert`],
       );
-      assert.deepEqual((await call('/api/search?q=%25')).data.results, []);
+      assert.deepEqual((await call('/api/search?q=%25')).data['results'], []);
     });
   },
 );

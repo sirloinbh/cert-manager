@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { DataExport, DataImport } from './data-transfer';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 describe('export', () => {
   const downloaded: { name: string; text: string }[] = [];
@@ -24,7 +25,7 @@ describe('export', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Export data (JSON)' }));
     expect(await screen.findByText('Backup downloaded. 2 files included.')).toBeTruthy();
     await waitFor(() => expect(downloaded).toHaveLength(1));
-    expect(JSON.parse(downloaded[0].text)).toEqual(backup);
+    expect(JSON.parse(must(downloaded[0]).text)).toEqual(backup);
   });
 
   test('lists the files that could not be included', async () => {
@@ -99,7 +100,7 @@ describe('import', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     expect(await screen.findByText('Added 2 rows, skipped 1 that already existed.')).toBeTruthy();
     expect(sent).toHaveLength(1);
-    expect(sent[0].body).toEqual(backup);
+    expect(must(sent[0]).body).toEqual(backup);
   });
 
   test('says how many files were restored and which could not be', async () => {

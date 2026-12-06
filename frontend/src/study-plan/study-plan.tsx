@@ -110,8 +110,8 @@ export function StudyPlan({
       if (target.kind === 'stage') {
         const input = {
           title: text,
-          startDate: dates.startDate ?? null,
-          endDate: dates.endDate ?? null,
+          startDate: dates['startDate'] ?? null,
+          endDate: dates['endDate'] ?? null,
         };
         await saveItem.mutateAsync(async () => {
           const { stage } = target.stage
@@ -125,7 +125,7 @@ export function StudyPlan({
           return withStage(stage);
         });
       } else {
-        const input = { title: text, dueDate: dates.dueDate ?? null };
+        const input = { title: text, dueDate: dates['dueDate'] ?? null };
         await saveItem.mutateAsync(async () => {
           const { task } = target.task
             ? await studyPlanApi.updateTask(target.task.id, input)

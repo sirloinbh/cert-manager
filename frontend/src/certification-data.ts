@@ -143,7 +143,11 @@ export const certificationApi = {
   get: (id: number) =>
     requestJson<{ today: string; certification: Certification }>(`${base}/${id}`),
   create: (input: CertificationInput, headers?: Record<string, string>) =>
-    requestJson<{ certification: Certification }>(base, { method: 'POST', body: input, headers }),
+    requestJson<{ certification: Certification }>(base, {
+      method: 'POST',
+      body: input,
+      ...(headers ? { headers } : {}),
+    }),
   update: (id: number, input: CertificationInput) =>
     requestJson<{ certification: Certification }>(`${base}/${id}`, { method: 'PUT', body: input }),
   /** Changes the status alone, so edits made elsewhere to other fields are kept. */

@@ -7,6 +7,7 @@ import type { CertificationPaths } from './certification-data';
 import { createQueryClient } from './lib/query';
 import { PlanProgress, Week, Weeks } from './plan-weeks';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 const paths: CertificationPaths = {
   list: '/certifications',
@@ -113,8 +114,8 @@ test('the 12 weeks page counts the tasks done and the exams of each week', async
   view(<Weeks today={today} />);
   const items = await screen.findAllByRole('listitem');
   expect(items).toHaveLength(12);
-  expect(within(items[0]).getByText('1 of 2 tasks done · 1 exam')).toBeInTheDocument();
-  expect(within(items[1]).getByText('No tasks')).toBeInTheDocument();
+  expect(within(must(items[0])).getByText('1 of 2 tasks done · 1 exam')).toBeInTheDocument();
+  expect(within(must(items[1])).getByText('No tasks')).toBeInTheDocument();
 });
 
 test('the dashboard card shows the progress of each plan, or says there is none', async () => {

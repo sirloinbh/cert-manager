@@ -45,6 +45,6 @@ function s3Storage(bucket: string, client: S3Client = new S3Client({})): ObjectS
 
 /** The storage from the environment, or undefined when FILE_BUCKET is not set (file calls then answer 503). */
 export function storageFromEnv(env: NodeJS.ProcessEnv = process.env): ObjectStorage | undefined {
-  const bucket = env.FILE_BUCKET?.trim();
+  const bucket = env['FILE_BUCKET']?.trim();
   return bucket ? s3Storage(bucket) : undefined;
 }

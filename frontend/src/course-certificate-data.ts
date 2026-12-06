@@ -48,7 +48,7 @@ export const courseCertificateApi = {
     requestJson<{ courseCertificate: CourseCertificate }>(base, {
       method: 'POST',
       body: input,
-      headers,
+      ...(headers ? { headers } : {}),
     }),
   update: (id: number, input: CourseCertificateInput) =>
     requestJson<{ courseCertificate: CourseCertificate }>(`${base}/${id}`, {

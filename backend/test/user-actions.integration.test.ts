@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Action = {
   id: number;
@@ -26,7 +26,7 @@ test(
       await pool.end();
     });
     const mine = (data: Record<string, unknown>) =>
-      (data.actions as Action[]).filter((action) => created.includes(action.id));
+      (data['actions'] as Action[]).filter((action) => created.includes(action.id));
 
     // One app per "today", so the reminder day can be crossed.
     const on = (day: string, run: Parameters<typeof withApi>[1]) =>
@@ -36,7 +36,7 @@ test(
       const add = async (body: object) => {
         const { status, data } = await call('/api/user-actions', { method: 'POST', body });
         assert.equal(status, 201, JSON.stringify(data));
-        const { id } = data.action as Action;
+        const { id } = data['action'] as Action;
         created.push(id);
         return id;
       };
@@ -64,7 +64,7 @@ test(
         body: { completed: true },
       });
       assert.equal(done.status, 200);
-      const firstDone = (done.data.action as Action).completedAt;
+      const firstDone = (done.data['action'] as Action).completedAt;
       assert.ok(firstDone);
 
       const after = await call('/api/user-actions');
@@ -75,7 +75,7 @@ test(
         method: 'PUT',
         body: { completed: true },
       });
-      assert.equal((again.data.action as Action).completedAt, firstDone);
+      assert.equal((again.data['action'] as Action).completedAt, firstDone);
 
       // Undoing brings it back.
       await call(`/api/user-actions/${target?.id}/completion`, {
@@ -104,7 +104,7 @@ test(
         },
       });
       assert.equal(status, 201, JSON.stringify(data));
-      created.push((data.action as Action).id);
+      created.push((data['action'] as Action).id);
     });
 
     // The table rejects what the API rejects.

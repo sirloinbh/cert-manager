@@ -6,6 +6,7 @@ import type { Certification } from './certification-data';
 import type { ExamAttempt, LatestAttempt } from './exam-attempt-data';
 import { preloadPages } from './pages';
 import { type FakeRequest, fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -81,7 +82,7 @@ function fakeApi(
       '/api/certifications/1/status',
       ({ body }) => {
         if (options.goalUpdateFails) return reply(500, { error: options.goalUpdateFails });
-        goal = { ...goal, status: body?.status as Certification['status'] };
+        goal = { ...goal, status: body?.['status'] as Certification['status'] };
         return reply(200, { certification: goal });
       },
     ],
@@ -183,7 +184,7 @@ test('the prefilled expiry can be changed or cleared', async () => {
   expect(screen.getByLabelText('Expiry date')).toHaveValue('');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByText('Mar 16, 2026');
-  expect(sentBody(api, 'POST')?.expiresOn).toBeNull();
+  expect(sentBody(api, 'POST')?.['expiresOn']).toBeNull();
 });
 
 test('a goal that never expires asks for no date and shows "No expiry"', async () => {
@@ -355,9 +356,9 @@ test('the dashboard card lists goals close to expiry and links to them', async (
     'TOEIC Speaking',
     'AWS CP',
   ]);
-  expect(within(items[0]).getByText('Expired')).toBeInTheDocument();
-  expect(within(items[1]).getByText('Expiring soon')).toBeInTheDocument();
-  expect(within(items[1]).getByRole('link')).toHaveAttribute('href', '/certifications/1');
+  expect(within(must(items[0])).getByText('Expired')).toBeInTheDocument();
+  expect(within(must(items[1])).getByText('Expiring soon')).toBeInTheDocument();
+  expect(within(must(items[1])).getByRole('link')).toHaveAttribute('href', '/certifications/1');
 });
 
 test('the dashboard card says so when nothing is close to expiry', async () => {
@@ -446,7 +447,7 @@ test('a saved pass with no date stays empty until the offered date is chosen', a
   expect(screen.getByLabelText('Expiry date')).toHaveFocus();
   expect(screen.queryByRole('button', { name: /Fill in/ })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(sentBody(api, 'PUT')?.expiresOn).toBe('2028-03-15'));
+  await waitFor(() => expect(sentBody(api, 'PUT')?.['expiresOn']).toBe('2028-03-15'));
 });
 
 test('a goal with no known validity saves what was typed, or nothing', async () => {
@@ -460,7 +461,7 @@ test('a goal with no known validity saves what was typed, or nothing', async () 
   expect(screen.queryByRole('button', { name: /Fill in/ })).not.toBeInTheDocument();
   change('Expiry date', '2027-01-01');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await waitFor(() => expect(sentBody(api, 'POST')?.expiresOn).toBe('2027-01-01'));
+  await waitFor(() => expect(sentBody(api, 'POST')?.['expiresOn']).toBe('2027-01-01'));
 });
 
 test('a deleted attempt leaves the list even if reloading fails, and focus goes to the heading', async () => {

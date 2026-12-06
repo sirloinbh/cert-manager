@@ -7,6 +7,7 @@ import type { ExamAttempt } from './exam-attempt-data';
 import type { GradeScale } from './grade-scale-data';
 import { preloadPages } from './pages';
 import { type FakeRequest, fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -152,7 +153,7 @@ function fakeApi(
       'PATCH',
       '/api/certifications/1/status',
       ({ body }) => {
-        current = { ...current, status: body?.status as Certification['status'] };
+        current = { ...current, status: body?.['status'] as Certification['status'] };
         return reply(200, { certification: current });
       },
     ],
@@ -229,7 +230,7 @@ test('AWS Specialty sits outside the ladder, and the levels show English labels'
   const ladder = screen.getByRole('heading', { level: 3, name: 'AWS certifications grades' })
     .parentElement as HTMLElement;
   const lists = within(ladder).getAllByRole('list');
-  const steps = within(lists[0]).getAllByRole('listitem');
+  const steps = within(must(lists[0])).getAllByRole('listitem');
   expect(steps.map((row) => row.textContent)).toEqual([
     expect.stringContaining('Professional'),
     expect.stringContaining('Associate'),
@@ -237,7 +238,7 @@ test('AWS Specialty sits outside the ladder, and the levels show English labels'
   expect(within(ladder).getByRole('heading', { level: 4 })).toHaveTextContent(
     'Not part of the steps',
   );
-  expect(within(lists[1]).getByText('Specialty')).toBeInTheDocument();
+  expect(within(must(lists[1])).getByText('Specialty')).toBeInTheDocument();
 });
 
 test('Information Processing levels show English labels and keep their saved values', async () => {

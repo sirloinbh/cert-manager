@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Certificate = { id: number; title: string; completedOn: string; hours: number | null };
 type Added = Record<string, { added: number; skipped: number }>;
@@ -22,7 +22,7 @@ test(
       await pool.end();
     });
     const mine = (data: Record<string, unknown>) =>
-      (data.courseCertificates as Certificate[]).filter((item) => item.title.startsWith(mark));
+      (data['courseCertificates'] as Certificate[]).filter((item) => item.title.startsWith(mark));
 
     await withApi(pool, async (call) => {
       const add = async (title: string, completedOn: string) => {
@@ -31,7 +31,7 @@ test(
           body: { title, completedOn, provider: 'Udemy', hours: 12 },
         });
         assert.equal(status, 201, JSON.stringify(data));
-        return (data.courseCertificate as Certificate).id;
+        return (data['courseCertificate'] as Certificate).id;
       };
       const older = await add(`${mark} older`, '2027-01-10');
       const newer = await add(`${mark} newer`, '2027-02-10');
@@ -47,9 +47,9 @@ test(
         body: { title: `${mark} older`, completedOn: '2027-03-01', hours: null },
       });
       assert.equal(edited.status, 200, JSON.stringify(edited.data));
-      assert.equal((edited.data.courseCertificate as Certificate).hours, null);
+      assert.equal((edited.data['courseCertificate'] as Certificate).hours, null);
       const got = await call(`/api/course-certificates/${older}`);
-      assert.equal((got.data.courseCertificate as Certificate).completedOn, '2027-03-01');
+      assert.equal((got.data['courseCertificate'] as Certificate).completedOn, '2027-03-01');
 
       // The backup holds the rows; a restore after a delete brings them back once.
       const exported = (await call('/api/data-transfer/export')).data as unknown as {
@@ -85,12 +85,15 @@ test(
 
       const restored = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(restored.status, 200, JSON.stringify(restored.data));
-      assert.deepEqual((restored.data.result as Added).courseCertificates, {
+      assert.deepEqual((restored.data['result'] as Added)['courseCertificates'], {
         added: 2,
         skipped: 0,
       });
       const again = await call('/api/data-transfer/import', { method: 'POST', body: backup });
-      assert.deepEqual((again.data.result as Added).courseCertificates, { added: 0, skipped: 2 });
+      assert.deepEqual((again.data['result'] as Added)['courseCertificates'], {
+        added: 0,
+        skipped: 2,
+      });
       assert.equal(mine((await call('/api/course-certificates')).data).length, 2);
     });
   },
