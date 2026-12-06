@@ -1,7 +1,13 @@
 import { expect, test } from 'vitest';
 
 import type { Certification } from '../certification-data';
-import { filterGoals, goalFiltersChanged, readGoalFilters, writeGoalFilters } from './list-filter';
+import {
+  filterGoals,
+  type GoalFilters,
+  goalFiltersChanged,
+  readGoalFilters,
+  writeGoalFilters,
+} from './list-filter';
 
 const goal = (
   id: number,
@@ -36,7 +42,7 @@ test('filters read from and write to the query string, keeping the view', () => 
 });
 
 test('search matches the name or issuer, filters combine, and name sort is alphabetical', () => {
-  const base = { search: '', categories: [], statuses: [], sort: 'exam' } as const;
+  const base: GoalFilters = { search: '', categories: [], statuses: [], sort: 'exam' };
   expect(filterGoals(list, { ...base, search: 'amaz' }).map((g) => g.id)).toEqual([2]);
   expect(
     filterGoals(list, { ...base, categories: ['dev', 'life'], statuses: ['registered'] }).map(
