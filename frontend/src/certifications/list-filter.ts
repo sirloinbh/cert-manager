@@ -19,10 +19,10 @@ export const goalSorts = [
   { value: 'exam', label: 'Exam date' },
   { value: 'name', label: 'Name' },
 ] as const;
-export type GoalSort = (typeof goalSorts)[number]['value'];
+type GoalSort = (typeof goalSorts)[number]['value'];
 
 // Category and status are comma lists in one query value each ("category=dev,life").
-export const goalShape: ListQueryShape = {
+const goalShape: ListQueryShape = {
   filters: { category: '', status: '' },
   sort: { default: 'exam' },
 };
