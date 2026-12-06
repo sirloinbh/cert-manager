@@ -2,6 +2,7 @@ import { ClipboardCheck } from 'lucide-react';
 import { type MouseEvent, useId, useState } from 'react';
 
 import { type Certification } from '../certification-data';
+import { Timeline, TimelineItem } from '../components/list/timeline';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
 import { ConfirmDialog } from '../components/ui/confirm-dialog';
@@ -35,7 +36,7 @@ import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useEditableData, useWrite } from '../use-data';
 import { useSectionFocus } from '../use-section-focus';
-import { outcomeVariant, resultText } from './attempt-data';
+import { outcomeTone, outcomeVariant, resultText } from './attempt-data';
 import { ExpiryLine } from './attempt-display';
 import { AttemptForm } from './attempt-form';
 
@@ -180,73 +181,77 @@ export function ExamAttempts({
         />
       ) : null}
       {attempts.length > 0 ? (
-        <ul className="flex flex-col gap-3">
+        <Timeline aria-label="Exam attempts, newest first">
           {attempts.map((attempt) => {
             const state = expiryState(attempt, certification.validityKind);
             const result = resultText(attempt, gradeScale);
             return (
-              <li
+              <TimelineItem
                 key={attempt.id}
-                className="flex flex-col gap-2 rounded-xl border bg-card p-4 text-card-foreground shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <time dateTime={attempt.examDate} className="font-semibold">
-                      {formatDate(attempt.examDate)}
-                    </time>
+                title={
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {formatDate(attempt.examDate)}
                     <Badge variant={outcomeVariant[attempt.outcome]}>
                       {outcomeLabels[attempt.outcome]}
                     </Badge>
+                  </span>
+                }
+                dateTime={attempt.examDate}
+                tone={outcomeTone[attempt.outcome]}
+                status={outcomeLabels[attempt.outcome]}
+              >
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-start justify-end gap-3">
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Edit attempt on ${formatDate(attempt.examDate)}`}
+                        onClick={(event) => openForm(event, attempt)}
+                      >
+                        <EditIcon aria-hidden />
+                      </Button>
+                      <ConfirmDialog
+                        title="Delete this attempt?"
+                        description={`This deletes the exam attempt on ${formatDate(attempt.examDate)}. This cannot be undone.`}
+                        onConfirm={() => remove(attempt)}
+                        trigger={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="text-destructive"
+                            aria-label={`Delete attempt on ${formatDate(attempt.examDate)}`}
+                          >
+                            <DeleteIcon aria-hidden />
+                          </Button>
+                        }
+                      />
+                    </div>
                   </div>
-                  <div className="flex shrink-0 gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Edit attempt on ${formatDate(attempt.examDate)}`}
-                      onClick={(event) => openForm(event, attempt)}
-                    >
-                      <EditIcon aria-hidden />
-                    </Button>
-                    <ConfirmDialog
-                      title="Delete this attempt?"
-                      description={`This deletes the exam attempt on ${formatDate(attempt.examDate)}. This cannot be undone.`}
-                      onConfirm={() => remove(attempt)}
-                      trigger={
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive"
-                          aria-label={`Delete attempt on ${formatDate(attempt.examDate)}`}
-                        >
-                          <DeleteIcon aria-hidden />
-                        </Button>
-                      }
-                    />
-                  </div>
+                  {result ? (
+                    <p className="flex flex-wrap items-center gap-2 text-body">
+                      {result}
+                      {reachedTarget(attempt, certification, gradeScale) ? (
+                        <Badge variant="success">Goal reached</Badge>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {state !== null && attempt.id !== current?.id ? (
+                    <p className="text-body-sm text-muted-foreground">Newer attempt exists</p>
+                  ) : null}
+                  {state !== null && attempt.id === current?.id ? (
+                    <ExpiryLine attempt={attempt} state={state} />
+                  ) : null}
+                  {attempt.memo ? (
+                    <p className="text-body-sm break-keep whitespace-pre-wrap text-muted-foreground">
+                      {attempt.memo}
+                    </p>
+                  ) : null}
                 </div>
-                {result ? (
-                  <p className="flex flex-wrap items-center gap-2 text-body">
-                    {result}
-                    {reachedTarget(attempt, certification, gradeScale) ? (
-                      <Badge variant="success">Goal reached</Badge>
-                    ) : null}
-                  </p>
-                ) : null}
-                {state !== null && attempt.id !== current?.id ? (
-                  <p className="text-body-sm text-muted-foreground">Newer attempt exists</p>
-                ) : null}
-                {state !== null && attempt.id === current?.id ? (
-                  <ExpiryLine attempt={attempt} state={state} />
-                ) : null}
-                {attempt.memo ? (
-                  <p className="text-body-sm break-keep whitespace-pre-wrap text-muted-foreground">
-                    {attempt.memo}
-                  </p>
-                ) : null}
-              </li>
+              </TimelineItem>
             );
           })}
-        </ul>
+        </Timeline>
       ) : null}
       <Dialog
         open={editing.open}
