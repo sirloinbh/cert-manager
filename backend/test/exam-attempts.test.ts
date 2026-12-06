@@ -140,7 +140,7 @@ test('invalid attempts are a Korean 400 and never reach the database', async () 
     for (const [body, message] of cases) {
       const { status, data } = await call(path, { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), new RegExp(message));
+      assert.match(String(data['error']), new RegExp(message));
     }
   });
   assert.equal(queries.length, 0);

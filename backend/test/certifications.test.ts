@@ -62,7 +62,7 @@ test('a new goal fills omitted optional fields with their defaults and answers 2
         body: { name: '  정보처리기사 ', category: 'dev' },
       });
       assert.equal(status, 201);
-      assert.equal((data.certification as { id: number }).id, 8);
+      assert.equal((data['certification'] as { id: number }).id, 8);
     },
     { today },
   );
@@ -123,7 +123,7 @@ test('invalid input is a Korean 400 and never reaches the database', async () =>
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/certifications', { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), new RegExp(message), JSON.stringify(body));
+      assert.match(String(data['error']), new RegExp(message), JSON.stringify(body));
     }
   });
   assert.equal(queries.length, 0);
@@ -152,7 +152,7 @@ test('a missing goal is a Korean 404 for read, update and delete', async () => {
     for (const init of [{}, { method: 'PUT', body }, { method: 'DELETE' }]) {
       const { status, data } = await call('/api/certifications/99', init);
       assert.equal(status, 404);
-      assert.equal(data.error, 'Certification goal not found');
+      assert.equal(data['error'], 'Certification goal not found');
     }
   });
 });
@@ -188,7 +188,7 @@ test('the status route rejects a bad status, a missing goal and a malformed id',
     });
     assert.equal(bad.status, 400);
     assert.equal(
-      bad.data.error,
+      bad.data['error'],
       'Status must be Planned, Studying, Registered, Taken, Passed, or Failed',
     );
     const missing = await call('/api/certifications/7/status', { method: 'PATCH', body: {} });
@@ -198,7 +198,7 @@ test('the status route rejects a bad status, a missing goal and a malformed id',
       body: { status: 'passed' },
     });
     assert.equal(gone.status, 404);
-    assert.equal(gone.data.error, 'Certification goal not found');
+    assert.equal(gone.data['error'], 'Certification goal not found');
     const id = await call('/api/certifications/abc/status', {
       method: 'PATCH',
       body: { status: 'passed' },
@@ -214,7 +214,7 @@ test('a malformed id is a Korean 400', async () => {
     for (const id of ['abc', '0', '01', '1e3']) {
       const { status, data } = await call(`/api/certifications/${id}`, { method: 'DELETE' });
       assert.equal(status, 400);
-      assert.equal(data.error, 'Invalid certification goal ID');
+      assert.equal(data['error'], 'Invalid certification goal ID');
     }
   });
   assert.equal(queries.length, 0);

@@ -5,6 +5,7 @@ import { App } from './app';
 import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 import { alertCount, type UserAction } from './user-action-data';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
@@ -123,10 +124,12 @@ test('the bell counts what is waiting, and the panel shows the details', async (
   expect(items[0]).toHaveTextContent('응시일은 4월 안의 날로 고릅니다');
   expect(items[0]).toHaveTextContent('Mar 22, 2027 · 14 days left');
   expect(
-    within(items[0]).getByRole('link', { name: "Open the link for '실기 1회 접수' (new tab)" }),
+    within(must(items[0])).getByRole('link', {
+      name: "Open the link for '실기 1회 접수' (new tab)",
+    }),
   ).toHaveAttribute('href', 'https://www.q-net.or.kr/');
   // No deadline and no page: only the title and the button.
-  expect(within(items[1]).queryByRole('link')).not.toBeInTheDocument();
+  expect(within(must(items[1])).queryByRole('link')).not.toBeInTheDocument();
   expect(items[1]).not.toHaveTextContent('days left');
 });
 

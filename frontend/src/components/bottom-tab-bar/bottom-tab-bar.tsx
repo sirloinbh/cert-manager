@@ -23,7 +23,7 @@ const isCurrent = (pathname: string, item: NavItem) =>
   isUnder(pathname, item.to) ||
   (item.activePaths?.some((path) => isUnder(pathname, path)) ?? false);
 
-function TabContent({ Icon, label }: { Icon?: LucideIcon; label: string }) {
+function TabContent({ Icon, label }: { Icon?: LucideIcon | undefined; label: string }) {
   return (
     <>
       {Icon ? <Icon className={ICON_SIZE.menu} aria-hidden /> : null}

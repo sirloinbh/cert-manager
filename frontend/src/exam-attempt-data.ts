@@ -131,7 +131,7 @@ export const examAttemptApi = {
     requestJson<{ attempt: ExamAttempt }>(attemptsPath(certificationId), {
       method: 'POST',
       body: input,
-      headers,
+      ...(headers ? { headers } : {}),
     }),
   update: (certificationId: number, id: number, input: ExamAttemptInput) =>
     requestJson<{ attempt: ExamAttempt }>(`${attemptsPath(certificationId)}/${id}`, {

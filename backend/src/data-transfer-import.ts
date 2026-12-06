@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { PoolClient } from 'pg';
 
+import { onlyRow } from './data/rows.js';
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
@@ -32,6 +33,13 @@ type Ids = Map<number, number>;
 
 const one = async (client: PoolClient, text: string, values: unknown[]) =>
   (await client.query<{ id: number }>(text, values)).rows[0]?.id;
+
+// An INSERT ... RETURNING id always returns its row; a missing one means the statement did not do what it says.
+const inserted = async (client: PoolClient, text: string, values: unknown[]) => {
+  const id = await one(client, text, values);
+  if (id === undefined) throw new Error('The insert returned no row');
+  return id;
+};
 
 /** Runs inside the caller's transaction: any error leaves the caller to roll everything back. */
 export async function mergeImport(
@@ -67,7 +75,7 @@ export async function mergeImport(
     );
     const id =
       existing ??
-      (await one(
+      (await inserted(
         client,
         `INSERT INTO certifications
            (name, category, issuer, status, goal_text, target_score, target_exam_date, validity_kind,
@@ -139,7 +147,7 @@ export async function mergeImport(
       `SELECT COALESCE(MAX(position), 0) + 1 AS next FROM ${table} WHERE ${parent} = $1`,
       [parentId],
     );
-    return rows[0].next;
+    return onlyRow(rows).next;
   };
 
   const stages: Ids = new Map();
@@ -152,7 +160,7 @@ export async function mergeImport(
     );
     const id =
       existing ??
-      (await one(
+      (await inserted(
         client,
         `INSERT INTO study_stages (certification_id, title, position, start_date, end_date, created_at, updated_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,

@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { LEVEL_TABLES } from '../src/standard/level.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Call = Parameters<Parameters<typeof withApi>[1]>[0];
 type Backup = { version: number; exportedAt: string; tables: object; level?: { tables: object } };
@@ -55,7 +55,7 @@ test(
     await withApi(pool, async (call) => {
       assert.equal((await call('/api/level/setup', { method: 'PUT', body: setup })).status, 200);
       assert.equal((await call('/api/level/plan', { method: 'POST' })).status, 200);
-      const metrics = (await call('/api/level')).data.metrics as { id: number }[];
+      const metrics = (await call('/api/level')).data['metrics'] as { id: number }[];
       const result = {
         metricId: metrics[0]!.id,
         level: 1,
@@ -77,7 +77,7 @@ test(
       void level;
       const same = await call('/api/data-transfer/import', { method: 'POST', body: without });
       assert.equal(same.status, 200, JSON.stringify(same.data));
-      assert.equal((same.data.result as Record<string, unknown>).level, undefined);
+      assert.equal((same.data['result'] as Record<string, unknown>)['level'], undefined);
       assert.deepEqual(await view(call), before);
 
       // A broken section is refused and nothing changes.
@@ -90,10 +90,10 @@ test(
 
       // Into an empty Level menu the section is restored: the same view comes back.
       await clear();
-      assert.equal((await call('/api/level')).data.fixed, false);
+      assert.equal((await call('/api/level')).data['fixed'], false);
       const restored = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(restored.status, 200, JSON.stringify(restored.data));
-      const summary = (restored.data.result as { level: { restored: boolean } }).level;
+      const summary = (restored.data['result'] as { level: { restored: boolean } }).level;
       assert.equal(summary.restored, true);
       assert.deepEqual(await view(call), before);
 
@@ -103,7 +103,10 @@ test(
       const grown = await view(call);
       const again = await call('/api/data-transfer/import', { method: 'POST', body: backup });
       assert.equal(again.status, 200, JSON.stringify(again.data));
-      assert.equal((again.data.result as { level: { restored: boolean } }).level.restored, false);
+      assert.equal(
+        (again.data['result'] as { level: { restored: boolean } }).level.restored,
+        false,
+      );
       assert.deepEqual(await view(call), grown);
     });
   },

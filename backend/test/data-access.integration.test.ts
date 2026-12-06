@@ -24,7 +24,7 @@ import {
   updateTask,
 } from '../src/data/study-plans.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // #281 The data-access modules called directly, with the pool: the queries that moved out of the route files. The
 // routes' own integration tests cover the same SQL through HTTP; this one pins the functions' answers.

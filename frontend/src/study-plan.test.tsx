@@ -6,6 +6,7 @@ import type { Certification } from './certification-data';
 import { preloadPages } from './pages';
 import type { StudyStage, StudyTask, TodayTask } from './study-plan-data';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -106,7 +107,7 @@ function fakeApi(
         const created = stage({
           ...(body as Partial<StudyStage>),
           id: nextId++,
-          title: String(body?.title),
+          title: String(body?.['title']),
           position: stages.length + 1,
         });
         stages = [...stages, created];
@@ -122,7 +123,7 @@ function fakeApi(
           ...(body as Partial<StudyTask>),
           id: nextId++,
           stageId,
-          title: String(body?.title),
+          title: String(body?.['title']),
         });
         stages = stages.map((row) =>
           row.id === stageId ? { ...row, tasks: [...row.tasks, created] } : row,
@@ -162,7 +163,7 @@ function fakeApi(
         let saved: StudyTask | undefined;
         updateTasks((item) => {
           if (item.id !== taskId) return item;
-          saved = { ...item, completedAt: body?.completed ? '2026-10-30T01:00:00.000Z' : null };
+          saved = { ...item, completedAt: body?.['completed'] ? '2026-10-30T01:00:00.000Z' : null };
           return saved;
         });
         return reply(200, { task: saved });
@@ -471,13 +472,13 @@ test('the dashboard card lists overdue and due tasks with their goal', async () 
     '단어 외우기',
     '기출 풀기',
   ]);
-  expect(within(items[0]).getByText('3 days overdue')).toHaveClass(
+  expect(within(must(items[0])).getByText('3 days overdue')).toHaveClass(
     'text-destructive',
     'text-body-sm',
   );
-  expect(within(items[1]).getByText('Due today')).not.toHaveClass('text-destructive');
-  expect(within(items[0]).getByText('토익')).toBeInTheDocument();
-  expect(within(items[0]).getByRole('link')).toHaveAttribute('href', '/certifications/1');
+  expect(within(must(items[1])).getByText('Due today')).not.toHaveClass('text-destructive');
+  expect(within(must(items[0])).getByText('토익')).toBeInTheDocument();
+  expect(within(must(items[0])).getByRole('link')).toHaveAttribute('href', '/certifications/1');
 });
 
 test('the dashboard card says so when nothing is due', async () => {

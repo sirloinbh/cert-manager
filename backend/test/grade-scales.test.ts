@@ -24,7 +24,7 @@ test('the API lists every scale with its levels and source', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/grade-scales');
     assert.equal(status, 200);
-    const scales = data.scales as { key: string; sourceUrl: string; levels: unknown[] }[];
+    const scales = data['scales'] as { key: string; sourceUrl: string; levels: unknown[] }[];
     assert.deepEqual(
       scales.map((scale) => scale.key),
       ['toeic', 'toeic_speaking', 'information_processing', 'aws', 'driver_license'],
@@ -89,7 +89,7 @@ test('an unknown scale or a target outside the scale is a Korean 400', async () 
     for (const [body, message] of cases) {
       const { status, data } = await call('/api/certifications', { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.equal(data.error, message);
+      assert.equal(data['error'], message);
     }
   });
   assert.equal(queries.length, 0);

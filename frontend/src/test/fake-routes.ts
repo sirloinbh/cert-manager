@@ -4,7 +4,11 @@ import { afterEach, vi } from 'vitest';
 // rejected promise (so the screen shows its failure) and the test fails after it ends, so a misspelled path or a
 // request the screen was never meant to send cannot pass unnoticed.
 
-export type FakeRequest = { method: string; path: string; body?: Record<string, unknown> };
+export type FakeRequest = {
+  method: string;
+  path: string;
+  body?: Record<string, unknown> | undefined;
+};
 
 type Handler = (request: FakeRequest, match: RegExpExecArray) => Response | Promise<Response>;
 

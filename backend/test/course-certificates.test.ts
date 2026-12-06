@@ -73,7 +73,7 @@ test('invalid certificates are a 400 with an English message and never reach the
     for (const [body, message] of cases) {
       const { status, data } = await call(path, { method: 'POST', body });
       assert.equal(status, 400, JSON.stringify(body));
-      assert.match(String(data.error), new RegExp(message));
+      assert.match(String(data['error']), new RegExp(message));
     }
   });
   assert.equal(queries.length, 0);
@@ -138,9 +138,7 @@ async function withFiles(
   const { listenLocally } = await import('./helpers.js');
   const { pool, queries } = fakePool(answer);
   const storage = memoryStorage();
-  const server = createServer(
-    createApp(pool, { storage: options.storage === false ? undefined : storage }),
-  );
+  const server = createServer(createApp(pool, options.storage === false ? {} : { storage }));
   const port = await listenLocally(server);
   try {
     await run(`http://127.0.0.1:${port}`, storage, queries);

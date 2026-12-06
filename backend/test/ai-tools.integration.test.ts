@@ -24,9 +24,9 @@ function token(scope: string, tool: string, key = privateKey) {
 
 test(
   'AI tools: list certification goals with scopes, signatures and audit rows',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const sql = await readFile(
       new URL('../../database/migrations/010_audit_log.sql', import.meta.url),
       'utf8',
@@ -44,7 +44,7 @@ test(
             body: { name, category: 'dev', status: 'studying', validityKind: 'none' },
           });
           assert.equal(created.status, 201);
-          goalId = (created.data.certification as { id: number }).id;
+          goalId = (created.data['certification'] as { id: number }).id;
           const tool = (auth: string | null, body: unknown = {}) =>
             call('/internal/tools/list_certifications', {
               method: 'POST',
@@ -58,9 +58,9 @@ test(
           });
           assert.equal(listed.status, 200);
           assert.deepEqual(
-            (listed.data.tools as { name: string; annotations: { readOnlyHint: boolean } }[]).map(
-              (t) => [t.name, t.annotations.readOnlyHint],
-            ),
+            (
+              listed.data['tools'] as { name: string; annotations: { readOnlyHint: boolean } }[]
+            ).map((t) => [t.name, t.annotations.readOnlyHint]),
             [
               ['today_summary', true],
               ['list_certifications', true],
@@ -81,7 +81,7 @@ test(
 
           const ok = await tool(read(), { limit: 200 });
           assert.equal(ok.status, 200);
-          const result = ok.data.result as {
+          const result = ok.data['result'] as {
             today: string;
             certifications: { id: number; name: string }[];
           };
@@ -118,9 +118,9 @@ test(
 
 test(
   'AI tools are off without the shared-ai public key',
-  { skip: !process.env.TEST_DATABASE_URL },
+  { skip: !process.env['TEST_DATABASE_URL'] },
   async () => {
-    const pool = new Pool({ connectionString: process.env.TEST_DATABASE_URL });
+    const pool = new Pool({ connectionString: process.env['TEST_DATABASE_URL'] });
     const server = createServer(createApp(pool));
     const port = await listenLocally(server);
     try {

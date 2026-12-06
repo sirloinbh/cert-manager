@@ -89,7 +89,7 @@ export const studyPlanApi = {
     requestJson<{ stage: StudyStage }>(`${planPath(certificationId)}/stages`, {
       method: 'POST',
       body: input,
-      headers,
+      ...(headers ? { headers } : {}),
     }),
   updateStage: (id: number, input: StageInput) =>
     requestJson<{ stage: Omit<StudyStage, 'tasks'> }>(`/api/study-stages/${id}`, {
@@ -102,7 +102,7 @@ export const studyPlanApi = {
     requestJson<{ task: StudyTask }>(`/api/study-stages/${stageId}/tasks`, {
       method: 'POST',
       body: input,
-      headers,
+      ...(headers ? { headers } : {}),
     }),
   updateTask: (id: number, input: TaskInput) =>
     requestJson<{ task: StudyTask }>(`/api/study-tasks/${id}`, { method: 'PUT', body: input }),

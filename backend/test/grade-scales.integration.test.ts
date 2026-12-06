@@ -6,7 +6,7 @@ import { Pool } from 'pg';
 import { gradeScaleKeys } from '../src/grade-scales.js';
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -28,14 +28,14 @@ test(
       };
       const saved = await call('/api/certifications', { method: 'POST', body });
       assert.equal(saved.status, 201, JSON.stringify(saved.data));
-      const { id } = saved.data.certification as { id: number };
+      const { id } = saved.data['certification'] as { id: number };
       created.push(id);
 
       const read = await call(`/api/certifications/${id}`);
       assert.deepEqual(
         [
-          (read.data.certification as { gradeScale: string }).gradeScale,
-          (read.data.certification as { targetGrade: string }).targetGrade,
+          (read.data['certification'] as { gradeScale: string }).gradeScale,
+          (read.data['certification'] as { targetGrade: string }).targetGrade,
         ],
         ['toeic_speaking', 'AL'],
       );
@@ -48,8 +48,8 @@ test(
       assert.equal(cleared.status, 200);
       assert.deepEqual(
         [
-          (cleared.data.certification as { gradeScale: string }).gradeScale,
-          (cleared.data.certification as { targetGrade: string | null }).targetGrade,
+          (cleared.data['certification'] as { gradeScale: string }).gradeScale,
+          (cleared.data['certification'] as { targetGrade: string | null }).targetGrade,
         ],
         ['none', null],
       );

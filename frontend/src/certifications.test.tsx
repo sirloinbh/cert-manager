@@ -5,6 +5,7 @@ import { App } from './app';
 import type { Certification } from './certification-data';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
+import { must } from './test/must';
 
 // The pages are lazy chunks (#279); load them once so each test sees a page the moment it navigates.
 beforeAll(async () => {
@@ -55,8 +56,8 @@ function fakeApi(
     goal({
       ...(body as Partial<Certification>),
       id,
-      name: String(body.name).trim(),
-      category: body.category as Certification['category'],
+      name: String(body['name']).trim(),
+      category: body['category'] as Certification['category'],
     });
   const one = (path: string) => {
     const id = Number(/^\/api\/certifications\/(\d+)$/.exec(path)?.[1]);
@@ -79,7 +80,7 @@ function fakeApi(
       'POST',
       '/api/certifications',
       ({ body }) => {
-        if (!String(body?.name ?? '').trim())
+        if (!String(body?.['name'] ?? '').trim())
           return reply(400, { error: 'Certification name is required' });
         const created = save(nextId++, body ?? {});
         store.push(created);
@@ -249,7 +250,7 @@ test('with no goals the list offers to add the first one', async () => {
   expect(
     await screen.findByRole('heading', { name: 'No certification goals yet' }),
   ).toBeInTheDocument();
-  fireEvent.click(screen.getAllByRole('link', { name: 'Add goal' })[0]);
+  fireEvent.click(must(screen.getAllByRole('link', { name: 'Add goal' })[0]));
   expect(window.location.pathname).toBe('/certifications/new');
 });
 

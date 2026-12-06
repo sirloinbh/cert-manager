@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Attempt = {
   id: number;
@@ -34,7 +34,7 @@ test(
         const addGoal = async (body: object) => {
           const { status, data } = await call('/api/certifications', { method: 'POST', body });
           assert.equal(status, 201, JSON.stringify(data));
-          const { id } = data.certification as { id: number };
+          const { id } = data['certification'] as { id: number };
           created.push(id);
           return id;
         };
@@ -44,7 +44,7 @@ test(
             body,
           });
           assert.equal(status, 201, JSON.stringify(data));
-          return data.attempt as Attempt;
+          return data['attempt'] as Attempt;
         };
 
         const twoYears = {
@@ -98,7 +98,7 @@ test(
         // Newest exam first.
         const list = await call(`/api/certifications/${toeic}/attempts`);
         assert.deepEqual(
-          (list.data.attempts as Attempt[]).map((attempt) => attempt.id),
+          (list.data['attempts'] as Attempt[]).map((attempt) => attempt.id),
           [waiting.id, failed.id, cleared.id, chosen.id, scored.id, leapDay.id],
         );
 
@@ -108,7 +108,7 @@ test(
           body: { examDate: '2026-12-13', outcome: 'scored', score: 950 },
         });
         assert.equal(resulted.status, 200);
-        assert.equal((resulted.data.attempt as Attempt).expiresOn, '2028-12-13');
+        assert.equal((resulted.data['attempt'] as Attempt).expiresOn, '2028-12-13');
 
         const other = await addGoal({ name: '#32 다른 목표', category: 'dev' });
         const wrongGoal = await call(`/api/certifications/${other}/attempts/${waiting.id}`, {
@@ -129,7 +129,7 @@ test(
 
         // The dashboard's source: per goal, the newest passed or scored attempt only.
         const latest = await call('/api/exam-attempts/latest');
-        const mine = (latest.data.attempts as (Attempt & { name: string })[]).filter((attempt) =>
+        const mine = (latest.data['attempts'] as (Attempt & { name: string })[]).filter((attempt) =>
           created.includes(attempt.certificationId),
         );
         assert.deepEqual(
@@ -202,13 +202,13 @@ test(
         },
       });
       assert.equal(created.status, 201, JSON.stringify(created.data));
-      goal = (created.data.certification as { id: number }).id;
+      goal = (created.data['certification'] as { id: number }).id;
       const attempt = async (body: object) => {
         const { data } = await call(`/api/certifications/${goal}/attempts`, {
           method: 'POST',
           body,
         });
-        return data.attempt as Attempt;
+        return data['attempt'] as Attempt;
       };
       const passed = await attempt({ examDate: '2025-03-15', outcome: 'passed' });
       const failed = await attempt({ examDate: '2025-06-01', outcome: 'failed' });
@@ -223,7 +223,7 @@ test(
       const expiries = async () => {
         const { data } = await call(`/api/certifications/${goal}/attempts`);
         return Object.fromEntries(
-          (data.attempts as Attempt[]).map((a) => [a.outcome, a.expiresOn]),
+          (data['attempts'] as Attempt[]).map((a) => [a.outcome, a.expiresOn]),
         );
       };
 
@@ -245,6 +245,6 @@ test('an expiry date on a failed or pending attempt is refused', async () => {
       body: { examDate: '2026-03-15', outcome: 'failed', expiresOn: '2028-03-15' },
     });
     assert.equal(status, 400);
-    assert.match(String(data.error), /Only a passed or scored attempt/);
+    assert.match(String(data['error']), /Only a passed or scored attempt/);
   });
 });

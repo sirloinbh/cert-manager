@@ -27,12 +27,12 @@ export function createApp(
   pool: Pool,
   options: {
     today?: () => string;
-    requestsPerMinute?: number;
-    auth?: express.RequestHandler;
+    requestsPerMinute?: number | undefined;
+    auth?: express.RequestHandler | undefined;
     // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
-    toolsPublicKey?: string;
+    toolsPublicKey?: string | undefined;
     // #238 Where certificate files live. None: uploads and downloads answer 503, everything else works.
-    storage?: ObjectStorage;
+    storage?: ObjectStorage | undefined;
   } = {},
 ) {
   const today = options.today ?? (() => serviceDate());
@@ -41,7 +41,10 @@ export function createApp(
   // project-standards#552: a request ID and one JSON log line for every request, a refused one included.
   app.use(requestLog);
   // Before the body parser and every route, so a refused request costs neither parsing nor a query.
-  apiRateLimit(app, { limitPerMinute: options.requestsPerMinute });
+  apiRateLimit(
+    app,
+    options.requestsPerMinute === undefined ? {} : { limitPerMinute: options.requestsPerMinute },
+  );
   const smallJson = express.json({ limit: '256kb' });
   // The data import takes a whole backup file, so its route reads its own body with a larger limit.
   app.use((req, res, next) => (req.path === importPath ? next() : smallJson(req, res, next)));

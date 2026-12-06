@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Exported = {
   version: number;
@@ -31,7 +31,7 @@ test(
         body: { name: '#210 goal', category: 'dev', targetExamDate: '2027-05-01' },
       });
       assert.equal(goal.status, 201, JSON.stringify(goal.data));
-      const goalId = (goal.data.certification as { id: number }).id;
+      const goalId = (goal.data['certification'] as { id: number }).id;
       created.goals.push(goalId);
       const attempt = await call(`/api/certifications/${goalId}/attempts`, {
         method: 'POST',
@@ -43,7 +43,7 @@ test(
         body: { title: '#210 stage' },
       });
       assert.equal(stage.status, 201, JSON.stringify(stage.data));
-      const stageId = (stage.data.stage as { id: number }).id;
+      const stageId = (stage.data['stage'] as { id: number }).id;
       const task = await call(`/api/study-stages/${stageId}/tasks`, {
         method: 'POST',
         body: { title: '#210 task', dueDate: '2027-04-01' },
@@ -54,7 +54,7 @@ test(
         body: { title: '#210 action', remindFrom: '2027-03-01' },
       });
       assert.equal(action.status, 201, JSON.stringify(action.data));
-      created.actions.push((action.data.action as { id: number }).id);
+      created.actions.push((action.data['action'] as { id: number }).id);
 
       const { status, data } = await call('/api/data-transfer/export');
       assert.equal(status, 200);
@@ -76,11 +76,13 @@ test(
           name,
         );
       }
-      const mine = file.tables.certifications!.find((row) => row.id === goalId) as unknown as {
+      const mine = file.tables['certifications']!.find((row) => row.id === goalId) as unknown as {
         targetExamDate: string;
       };
       assert.equal(mine.targetExamDate, '2027-05-01');
-      const dated = file.tables.studyTasks!.find((row) => row.title === '#210 task') as unknown as {
+      const dated = file.tables['studyTasks']!.find(
+        (row) => row.title === '#210 task',
+      ) as unknown as {
         dueDate: string;
       };
       assert.equal(dated.dueDate, '2027-04-01');

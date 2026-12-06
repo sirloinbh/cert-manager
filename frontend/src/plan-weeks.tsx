@@ -30,9 +30,10 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
   const thisWeek = weekStart(today);
   const [start, setStart] = useState(thisWeek);
   const days = weekDays(start);
-  const tasks = useData(queryKeys.taskRange(days[0], days[6]), () =>
-    studyPlanApi.range(days[0], days[6]),
-  );
+  const first = days[0];
+  const last = days[6];
+  if (first === undefined || last === undefined) throw new Error('A week has seven days');
+  const tasks = useData(queryKeys.taskRange(first, last), () => studyPlanApi.range(first, last));
   const goals = useData(queryKeys.goals, loadGoals);
   const failed = tasks.state === 'error' || goals.state === 'error';
   const ready = tasks.state === 'ok' && goals.state === 'ok';

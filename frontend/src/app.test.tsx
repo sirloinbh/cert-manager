@@ -65,10 +65,11 @@ test('each page has its own address and is marked in the main menu', async () =>
   health({ today: '2026-10-26' });
   render(<App />);
   const menu = screen.getByRole('navigation', { name: 'Main menu' });
-  for (const [label, path] of [
+  const pages: [label: string, path: string][] = [
     ['Dashboard', '/dashboard'],
     ['Settings', '/settings'],
-  ]) {
+  ];
+  for (const [label, path] of pages) {
     fireEvent.click(within(menu).getByRole('link', { name: label }));
     expect(window.location.pathname).toBe(path);
     expect(await screen.findByRole('heading', { level: 1, name: label })).toBeInTheDocument();

@@ -173,7 +173,7 @@ export async function readExport(
     await client.query('ROLLBACK');
   }
   // The files come after the snapshot is closed, so a slow storage never holds a transaction open.
-  const files = await attachFiles(tables.courseCertificates ?? [], storage, withFiles);
+  const files = await attachFiles(tables['courseCertificates'] ?? [], storage, withFiles);
   return { version: exportVersion, exportedAt: now.toISOString(), tables, files, level };
 }
 
@@ -186,11 +186,11 @@ async function attachFiles(
   const report: ExportFile['files'] = { included: 0, missing: [] };
   let total = 0;
   for (const row of rows) {
-    const key = row.fileKey as string | null;
-    delete row.fileKey;
+    const key = row['fileKey'] as string | null;
+    delete row['fileKey'];
     if (!key || !withFiles) continue;
     const miss = (reason: string) =>
-      report.missing.push({ id: row.id as number, title: row.title as string, reason });
+      report.missing.push({ id: row['id'] as number, title: row['title'] as string, reason });
     if (!storage) {
       miss('File storage is not set up');
       continue;
@@ -202,7 +202,7 @@ async function attachFiles(
         miss('Left out so the backup stays small enough to import');
       else {
         total += object.bytes.length;
-        row.file = object.bytes.toString('base64');
+        row['file'] = object.bytes.toString('base64');
         report.included += 1;
       }
     } catch {

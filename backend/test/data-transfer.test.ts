@@ -55,9 +55,9 @@ test('the export has a version, the export time and every included table', async
     async (call) => {
       const { status, data, headers } = await call('/api/data-transfer/export');
       assert.equal(status, 200);
-      assert.equal(data.version, exportVersion);
-      assert.match(String(data.exportedAt), /^\d{4}-\d{2}-\d{2}T/);
-      const tables = data.tables as Record<string, unknown[]>;
+      assert.equal(data['version'], exportVersion);
+      assert.match(String(data['exportedAt']), /^\d{4}-\d{2}-\d{2}T/);
+      const tables = data['tables'] as Record<string, unknown[]>;
       assert.deepEqual(Object.keys(tables), [
         'certifications',
         'examAttempts',
@@ -67,9 +67,9 @@ test('the export has a version, the export time and every included table', async
         'courseCertificates',
       ]);
       // The Level section is always there (empty when the Level menu is unused).
-      assert.equal((data.level as { version: number }).version, 1);
-      assert.equal(tables.certifications?.length, 1);
-      assert.equal((tables.certifications?.[0] as typeof goal).targetExamDate, '2027-04-10');
+      assert.equal((data['level'] as { version: number }).version, 1);
+      assert.equal(tables['certifications']?.length, 1);
+      assert.equal((tables['certifications']?.[0] as typeof goal).targetExamDate, '2027-04-10');
       assert.match(headers.get('content-disposition') ?? '', /cert-manager-2027-03-08\.json/);
     },
     { today },
@@ -126,7 +126,7 @@ test('an unknown table answers 404 with an English message', async () => {
   await withApi(pool, async (call) => {
     const { status, data } = await call('/api/data-transfer/export/words');
     assert.equal(status, 404);
-    assert.equal(typeof data.error, 'string');
+    assert.equal(typeof data['error'], 'string');
   });
 });
 
@@ -158,16 +158,18 @@ test('the JSON export carries each file as base64 and lists the ones it could no
     pool,
     async (call) => {
       const { data } = await call('/api/data-transfer/export');
-      const rows = (data.tables as Record<string, Record<string, unknown>[]>).courseCertificates!;
-      assert.equal(rows[0]!.file, png.toString('base64'));
-      assert.equal(rows[0]!.fileType, 'image/png');
+      const rows = (data['tables'] as Record<string, Record<string, unknown>[]>)[
+        'courseCertificates'
+      ]!;
+      assert.equal(rows[0]!['file'], png.toString('base64'));
+      assert.equal(rows[0]!['fileType'], 'image/png');
       assert.ok(
         rows.every((row) => !('fileKey' in row)),
         'the storage key never leaves',
       );
-      assert.equal(rows[1]!.file, undefined);
-      assert.equal(rows[2]!.file, undefined);
-      assert.deepEqual(data.files, {
+      assert.equal(rows[1]!['file'], undefined);
+      assert.equal(rows[2]!['file'], undefined);
+      assert.deepEqual(data['files'], {
         included: 1,
         missing: [{ id: 2, title: 'Course 2', reason: 'The file is not in storage' }],
       });
@@ -183,7 +185,7 @@ test('without file storage every file is listed as missing instead of failing th
     async (call) => {
       const { status, data } = await call('/api/data-transfer/export');
       assert.equal(status, 200);
-      assert.deepEqual(data.files, {
+      assert.deepEqual(data['files'], {
         included: 0,
         missing: [{ id: 1, title: 'Course 1', reason: 'File storage is not set up' }],
       });
@@ -207,7 +209,7 @@ test('a storage error on one file leaves that file out and keeps the rest', asyn
     pool,
     async (call) => {
       const { data } = await call('/api/data-transfer/export');
-      assert.deepEqual(data.files, {
+      assert.deepEqual(data['files'], {
         included: 1,
         missing: [{ id: 1, title: 'Course 1', reason: 'The file could not be read from storage' }],
       });

@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
@@ -21,7 +21,7 @@ test(
     await withApi(pool, async (call) => {
       const { status, data } = await call('/api/health');
       assert.equal(status, 200);
-      assert.equal(data.ok, true);
+      assert.equal(data['ok'], true);
     });
   },
 );
@@ -45,7 +45,7 @@ test(
         const add = async (body: object) => {
           const { status, data } = await call('/api/certifications', { method: 'POST', body });
           assert.equal(status, 201, JSON.stringify(data));
-          const certification = data.certification as Certification;
+          const certification = data['certification'] as Certification;
           created.push(certification.id);
           return certification;
         };
@@ -74,7 +74,7 @@ test(
 
         const list = await call('/api/certifications');
         assert.equal(list.status, 200);
-        const ids = (list.data.certifications as Certification[])
+        const ids = (list.data['certifications'] as Certification[])
           .map((certification) => certification.id)
           .filter((id) => created.includes(id));
         // english → dev → life, nearest date first, no date last within a category.
@@ -91,7 +91,7 @@ test(
             targetExamDate,
             validityKind,
             validityMonths,
-          }))(replaced.data.certification as Record<string, unknown>),
+          }))(replaced.data['certification'] as Record<string, unknown>),
           { status: 'studying', targetExamDate: null, validityKind: 'none', validityMonths: null },
         );
 
@@ -133,7 +133,7 @@ test(
         body: { name: '#152 토익', category: 'english', goalText: '900', targetScore: 900 },
       });
       assert.equal(created.status, 201, JSON.stringify(created.data));
-      id = (created.data.certification as Certification).id;
+      id = (created.data['certification'] as Certification).id;
       // Another tab edits the memo after this page loaded the goal.
       await pool.query("UPDATE certifications SET memo = 'edited elsewhere' WHERE id = $1", [id]);
 
@@ -144,7 +144,7 @@ test(
       assert.equal(patched.status, 200, JSON.stringify(patched.data));
       assert.deepEqual(
         (({ status, memo, goalText, targetScore }) => ({ status, memo, goalText, targetScore }))(
-          patched.data.certification as Record<string, unknown>,
+          patched.data['certification'] as Record<string, unknown>,
         ),
         { status: 'passed', memo: 'edited elsewhere', goalText: '900', targetScore: 900 },
       );

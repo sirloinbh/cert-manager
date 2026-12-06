@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 import { withApi } from './helpers.js';
 
-const url = process.env.TEST_DATABASE_URL;
+const url = process.env['TEST_DATABASE_URL'];
 
 type Task = {
   id: number;
@@ -79,7 +79,7 @@ test(
         const plan = async () => {
           const { status, data } = await call(`/api/certifications/${goal}/plan`);
           assert.equal(status, 200);
-          return data.stages as Stage[];
+          return data['stages'] as Stage[];
         };
         const shape = await plan();
         assert.deepEqual(
@@ -93,7 +93,7 @@ test(
 
         const todayTitles = async () => {
           const { data } = await call('/api/study-tasks/today');
-          return (data.tasks as TodayTask[])
+          return (data['tasks'] as TodayTask[])
             .filter((task) => task.certificationId === goal)
             .map((task) => [task.title, task.certificationName]);
         };
@@ -106,13 +106,13 @@ test(
         // Finishing a task takes it off today's list; finishing it again keeps the first moment.
         const finish = (id: number, completed: boolean) =>
           call(`/api/study-tasks/${id}/completion`, { method: 'PATCH', body: { completed } });
-        const finished = (await finish(overdue.id, true)).data.task as Task;
+        const finished = (await finish(overdue.id, true)).data['task'] as Task;
         assert.ok(finished.completedAt);
         assert.equal(finished.daysUntilDue, -1, 'completion answers the same fields as the plan');
-        const again = (await finish(overdue.id, true)).data.task as Task;
+        const again = (await finish(overdue.id, true)).data['task'] as Task;
         assert.equal(again.completedAt, finished.completedAt);
         assert.deepEqual(await todayTitles(), [['기출 풀기', '#33 토익']]);
-        const undone = (await finish(overdue.id, false)).data.task as Task;
+        const undone = (await finish(overdue.id, false)).data['task'] as Task;
         assert.equal(undone.completedAt, null);
         assert.equal((await todayTitles()).length, 2);
 
@@ -123,7 +123,7 @@ test(
           body: { title: '오답 노트', dueDate: null },
         });
         assert.equal(edited.status, 200);
-        const task = edited.data.task as Task;
+        const task = edited.data['task'] as Task;
         assert.deepEqual(
           [task.title, task.dueDate, task.position, task.completedAt !== null],
           ['오답 노트', null, 3, true],
@@ -133,7 +133,7 @@ test(
           body: { title: '마무리', startDate: '2026-11-08' },
         });
         assert.equal(renamed.status, 200);
-        const stage = renamed.data.stage as Stage;
+        const stage = renamed.data['stage'] as Stage;
         assert.deepEqual(
           [stage.title, stage.position, stage.startDate],
           ['마무리', 2, '2026-11-08'],
@@ -143,7 +143,7 @@ test(
           method: 'PUT',
           body: { title: '모의고사', dueDate: '2026-11-01' },
         });
-        assert.equal((moved.data.task as Task).daysUntilDue, 2);
+        assert.equal((moved.data['task'] as Task).daysUntilDue, 2);
 
         // A deleted position is not reused by mistake: the next row still goes last.
         assert.equal(
@@ -223,7 +223,7 @@ test(
         body: { name: '#141 동시', category: 'dev' },
       });
       assert.equal(goal.status, 201);
-      const goalId = (goal.data.certification as { id: number }).id;
+      const goalId = (goal.data['certification'] as { id: number }).id;
       created.push(goalId);
 
       const stages = await Promise.all(
@@ -236,10 +236,10 @@ test(
         [201, 201],
         JSON.stringify(stages.map((response) => response.data)),
       );
-      const stagePositions = stages.map((r) => (r.data.stage as Stage).position).sort();
+      const stagePositions = stages.map((r) => (r.data['stage'] as Stage).position).sort();
       assert.deepEqual(stagePositions, [1, 2]);
 
-      const stageId = (stages[0]?.data.stage as Stage).id;
+      const stageId = (stages[0]?.data['stage'] as Stage).id;
       const tasks = await Promise.all(
         ['x', 'y'].map((title) =>
           call(`/api/study-stages/${stageId}/tasks`, { method: 'POST', body: { title } }),
@@ -250,7 +250,7 @@ test(
         [201, 201],
         JSON.stringify(tasks.map((response) => response.data)),
       );
-      const taskPositions = tasks.map((r) => (r.data.task as Task).position).sort();
+      const taskPositions = tasks.map((r) => (r.data['task'] as Task).position).sort();
       assert.deepEqual(taskPositions, [1, 2]);
     });
   },
@@ -300,7 +300,7 @@ test('tasks can be listed by due date range and counted per goal', { skip: !url 
 
       const inRange = await call('/api/study-tasks?from=2026-11-22&to=2026-11-28');
       assert.equal(inRange.status, 200);
-      const titles = (inRange.data.tasks as { title: string; certificationId: number }[])
+      const titles = (inRange.data['tasks'] as { title: string; certificationId: number }[])
         .filter((task) => task.certificationId === goal)
         .map((task) => task.title);
       // Both ends included, by due date; done tasks too; no undated one.
@@ -309,7 +309,7 @@ test('tasks can be listed by due date range and counted per goal', { skip: !url 
       const progress = await call('/api/study-tasks/progress');
       assert.equal(progress.status, 200);
       const mine = (
-        progress.data.goals as { certificationId: number; total: number; done: number }[]
+        progress.data['goals'] as { certificationId: number; total: number; done: number }[]
       ).find((row) => row.certificationId === goal);
       assert.deepEqual([mine?.total, mine?.done], [5, 1]);
 
