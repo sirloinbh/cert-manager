@@ -10,6 +10,7 @@ import {
   deleteTask,
   planOf,
   planProgress,
+  reorderTasks,
   setCompleted,
   tasksBetween,
   tasksDue,
@@ -56,6 +57,21 @@ export const taskInput = z.object(
   {
     title: title('Task'),
     dueDate: calendarDate('Due date').nullable().default(null),
+  },
+  objectMessage,
+);
+
+// The stage's tasks in their new order: every task of the stage, once (#289).
+export const orderInput = z.object(
+  {
+    taskIds: z
+      .array(
+        z.number({ error: 'Task ids must be numbers' }).int('Task ids must be whole numbers'),
+        {
+          error: 'Task ids must be a list',
+        },
+      )
+      .max(500, 'Send at most 500 task ids'),
   },
   objectMessage,
 );
@@ -156,6 +172,18 @@ export function registerStudyPlanRoutes(app: Express, pool: Pool, today: () => s
     const task = await createTask(pool, id, input, today());
     if (!task) throw new HttpError(404, stageNotFound);
     res.status(201).json({ task });
+  });
+
+  // Moves tasks within their stage: send all of the stage's task ids in the new order. 409 when the stage's tasks are not
+  // those ids (one was added or deleted elsewhere), so the page reloads instead of guessing.
+  app.put('/api/study-stages/:id/tasks/order', async (req, res) => {
+    const id = parseId(req.params.id, 'study stage');
+    const { taskIds } = orderInput.parse(body(req.body));
+    const result = await reorderTasks(pool, id, taskIds);
+    if (result === 'missing-stage') throw new HttpError(404, stageNotFound);
+    if (result === 'mismatch')
+      throw new HttpError(409, 'The tasks of this stage changed. Reload the plan and try again');
+    res.status(204).end();
   });
 
   app.put('/api/study-tasks/:id', async (req, res) => {

@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { beforeAll, expect, test } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeAll, expect, test } from 'vitest';
 
 import { App } from './app';
 import type { Certification } from './certification-data';
+import { toast } from './components/ui/sonner';
 import { preloadPages } from './pages';
 import type { StudyStage, StudyTask, TodayTask } from './study-plan-data';
 import { fakeRoutes, reply } from './test/fake-routes';
@@ -12,6 +13,11 @@ import { must } from './test/must';
 beforeAll(async () => {
   await preloadPages();
 }, 60_000);
+
+// Toasts are kept outside the page, so an Undo left by one test must not show in the next.
+afterEach(() => {
+  toast.dismiss();
+});
 
 const today = '2026-10-30';
 
@@ -79,8 +85,26 @@ function fakeApi(
   const stageTasksPath = /^\/api\/study-stages\/(\d+)\/tasks$/;
   const taskPath = /^\/api\/study-tasks\/(\d+)$/;
   const completionPath = /^\/api\/study-tasks\/(\d+)\/completion$/;
+  const orderPath = /^\/api\/study-stages\/(\d+)\/tasks\/order$/;
 
   return fakeRoutes([
+    [
+      'PUT',
+      orderPath,
+      ({ path, body }) => {
+        const stageId = idIn(path, orderPath);
+        const ids = (body?.['taskIds'] as number[]) ?? [];
+        stages = stages.map((row) =>
+          row.id === stageId
+            ? {
+                ...row,
+                tasks: ids.flatMap((id) => row.tasks.find((item) => item.id === id) ?? []),
+              }
+            : row,
+        );
+        return reply(204);
+      },
+    ],
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
@@ -412,14 +436,46 @@ test('deleting a stage names its tasks, and focus goes to the heading', async ()
   );
 });
 
-test('a deleted task leaves the list even if reloading fails', async () => {
-  await openDetail({ stages: [week()], reloadFails: true });
+test('a deleted task leaves at once and is deleted for good when the page is left (#289)', async () => {
+  const api = await openDetail({ stages: [week()], reloadFails: true });
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 기출 풀기' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Delete this task?' });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-  expect(await screen.findByText('Could not reload')).toBeInTheDocument();
+  // No confirm dialog: it is gone now, with an Undo toast.
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(screen.queryByRole('checkbox', { name: '기출 풀기' })).not.toBeInTheDocument();
   expect(screen.getByRole('checkbox', { name: '단어 외우기' })).toBeInTheDocument();
+  expect(await screen.findByText("Deleted '기출 풀기'")).toBeInTheDocument();
+  expect(api.sent.some((item) => item.method === 'DELETE')).toBe(false);
+  // Leaving the page makes it permanent.
+  cleanup();
+  await waitFor(() =>
+    expect(api.sent.find((item) => item.method === 'DELETE')?.path).toBe('/api/study-tasks/12'),
+  );
+});
+
+test('Undo brings a deleted task back in its place and sends no delete (#289)', async () => {
+  const api = await openDetail({ stages: [week()] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 단어 외우기' }));
+  expect(screen.queryByRole('checkbox', { name: '단어 외우기' })).not.toBeInTheDocument();
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByRole('checkbox', { name: '단어 외우기' })).toBeInTheDocument();
+  // First in its stage again, before the other task.
+  expect(screen.getAllByRole('checkbox').map((box) => box.id)).toHaveLength(2);
+  expect(api.sent.some((item) => item.method === 'DELETE')).toBe(false);
+});
+
+test('a task picked up by its grip and moved with the keys sends the stage order (#289)', async () => {
+  const api = await openDetail({ stages: [week()] });
+  const grip = await screen.findByRole('button', { name: 'Reorder 단어 외우기' });
+  grip.focus();
+  fireEvent.keyDown(grip, { key: ' ' });
+  fireEvent.keyDown(grip, { key: 'ArrowDown' });
+  await waitFor(() =>
+    expect(api.sent.find((item) => item.path.endsWith('/tasks/order'))).toMatchObject({
+      method: 'PUT',
+      path: '/api/study-stages/1/tasks/order',
+      body: { taskIds: [12, 11] },
+    }),
+  );
 });
 
 test('a save in progress keeps the dialog open, and its error stays in the form', async () => {

@@ -11,6 +11,7 @@ import { attemptInput } from './routes/exam-attempts.js';
 import { searchQuery } from './routes/search.js';
 import {
   completionInput as taskCompletionInput,
+  orderInput as taskOrderInput,
   rangeQuery,
   stageInput,
   taskInput,
@@ -117,6 +118,11 @@ const routes: Record<string, Operation> = {
     summary: 'Add a task to a study stage',
     body: ['StudyTask', taskInput],
     status: [201, 400, 404],
+  },
+  'PUT /api/study-stages/:id/tasks/order': {
+    summary: 'Put the tasks of a study stage in a new order (send every task id of the stage)',
+    body: ['StudyTaskOrder', taskOrderInput],
+    status: [204, 400, 404, 409],
   },
   'PUT /api/study-tasks/:id': {
     summary: 'Replace a study task',

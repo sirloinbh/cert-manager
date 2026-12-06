@@ -233,3 +233,36 @@ test('deleting answers 204 and completion passes the choice through', async () =
   );
   assert.deepEqual(queries[2]?.values, [9, true, '2026-10-30']);
 });
+
+test('tasks are put in a new order only when the ids are exactly the stage’s tasks (#289)', async () => {
+  const { pool, queries } = fakePool(({ text }) => {
+    if (text.includes('FOR NO KEY UPDATE')) return { rows: [{}], rowCount: 1 };
+    if (text.startsWith('SELECT id FROM study_tasks'))
+      return { rows: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+    return { rows: [], rowCount: 3 };
+  });
+  await withApi(pool, async (call) => {
+    const ok = await call('/api/study-stages/4/tasks/order', {
+      method: 'PUT',
+      body: { taskIds: [3, 1, 2] },
+    });
+    assert.equal(ok.status, 204);
+    const update = queries.find((query) => query.text.includes('unnest'));
+    assert.deepEqual(update?.values, [4, [3, 1, 2]]);
+    const other = await call('/api/study-stages/4/tasks/order', {
+      method: 'PUT',
+      body: { taskIds: [3, 1] },
+    });
+    assert.equal(other.status, 409);
+    const twice = await call('/api/study-stages/4/tasks/order', {
+      method: 'PUT',
+      body: { taskIds: [1, 1, 2] },
+    });
+    assert.equal(twice.status, 409);
+    const bad = await call('/api/study-stages/4/tasks/order', {
+      method: 'PUT',
+      body: { taskIds: ['a'] },
+    });
+    assert.equal(bad.status, 400);
+  });
+});

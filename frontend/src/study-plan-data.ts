@@ -111,6 +111,12 @@ export const studyPlanApi = {
       method: 'PATCH',
       body: { completed },
     }),
+  /** Puts a stage's tasks in this order; send every task id of the stage (#289). */
+  reorderTasks: (stageId: number, taskIds: number[]) =>
+    requestJson<undefined>(`/api/study-stages/${stageId}/tasks/order`, {
+      method: 'PUT',
+      body: { taskIds },
+    }),
   removeTask: (id: number) =>
     requestJson<undefined>(`/api/study-tasks/${id}`, { method: 'DELETE' }),
 };

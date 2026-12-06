@@ -192,3 +192,33 @@ export async function deleteTask(db: Db, id: number) {
   const { rowCount } = await db.query('DELETE FROM study_tasks WHERE id = $1', [id]);
   return Boolean(rowCount);
 }
+
+/**
+ * Puts a stage's tasks in the given order (#289): `ids` must be exactly the stage's tasks, each once. Returns
+ * 'missing-stage', 'mismatch' (the stage has other tasks than these, for example one was added or deleted meanwhile) or
+ * 'ok'. The stage row is locked first, like an add, so a reorder and an add cannot interleave.
+ */
+export function reorderTasks(pool: Pool, stageId: number, ids: number[]) {
+  return withTransaction(pool, async (client) => {
+    const stage = await client.query('SELECT 1 FROM study_stages WHERE id = $1 FOR NO KEY UPDATE', [
+      stageId,
+    ]);
+    if (!stage.rowCount) return 'missing-stage' as const;
+    const current = await client.query<{ id: number }>(
+      'SELECT id FROM study_tasks WHERE stage_id = $1',
+      [stageId],
+    );
+    const same =
+      current.rows.length === ids.length &&
+      new Set(ids).size === ids.length &&
+      current.rows.every((row) => ids.includes(row.id));
+    if (!same) return 'mismatch' as const;
+    await client.query(
+      `UPDATE study_tasks t SET position = o.place, updated_at = now()
+       FROM unnest($2::int[]) WITH ORDINALITY AS o(id, place)
+       WHERE t.id = o.id AND t.stage_id = $1`,
+      [stageId, ids],
+    );
+    return 'ok' as const;
+  });
+}
