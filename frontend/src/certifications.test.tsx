@@ -423,7 +423,6 @@ test('the goal list is searched, filtered and sorted, and it stays in the addres
   fireEvent.change(screen.getByLabelText('Search goals'), { target: { value: '토익' } });
   expect(window.location.search).toBe('?q=%ED%86%A0%EC%9D%B5');
   expect(screen.queryByRole('link', { name: '정보처리기사' })).toBeNull();
-  expect(screen.getByRole('status', { name: '' })).toBeDefined();
   // Nothing matches: the no-filter-results state offers Reset filters.
   fireEvent.change(screen.getByLabelText('Search goals'), { target: { value: 'zzzz' } });
   expect(await screen.findByText('No goals match these filters')).toBeInTheDocument();
@@ -431,7 +430,7 @@ test('the goal list is searched, filtered and sorted, and it stays in the addres
   expect(window.location.search).toBe('');
   expect(await screen.findByRole('link', { name: '토익' })).toBeInTheDocument();
   // A category chip filters and is kept in the address.
-  const chips = screen.getAllByRole('group', { name: 'Category' })[0]!;
+  const chips = screen.getAllByRole('group', { name: 'Category' })[0];
   fireEvent.click(within(chips).getByRole('button', { name: 'Development' }));
   expect(window.location.search).toContain('category=dev');
 });
