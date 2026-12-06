@@ -18,6 +18,7 @@ import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
+import { DashboardKpis } from './dashboard-kpis';
 import { type Health, healthText } from './health';
 import { serviceToday } from './lib/format';
 import { DashboardIcon, SettingsIcon } from './lib/icons';
@@ -113,10 +114,13 @@ function DashboardViews({ today }: { today: string }) {
       ) : view === '12weeks' ? (
         <Weeks today={today} />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <UpcomingExams paths={certificationPaths} />
-          <ExpiringCertifications paths={certificationPaths} />
-          <PlanProgress paths={certificationPaths} />
+        <div className="flex flex-col gap-4">
+          <DashboardKpis today={today} paths={certificationPaths} />
+          <div className="grid gap-4 lg:grid-cols-2">
+            <UpcomingExams paths={certificationPaths} />
+            <ExpiringCertifications paths={certificationPaths} />
+            <PlanProgress paths={certificationPaths} />
+          </div>
         </div>
       )}
     </div>
