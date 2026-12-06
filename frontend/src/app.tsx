@@ -11,7 +11,7 @@ import {
 } from 'react-router';
 
 import type { CertificationPaths } from './certification-data';
-import { BottomTabBar, BottomTabBarSpacer } from './components/bottom-tab-bar/bottom-tab-bar';
+import { BottomTabBar } from './components/bottom-tab-bar/bottom-tab-bar';
 import { AppShell, type NavItem } from './components/layout/app-shell';
 import { OfflineBanner } from './components/offline-banner/offline-banner';
 import { EmptyState } from './components/ui/empty-state';
@@ -201,6 +201,7 @@ function AppRoutes() {
       <SignInGate>
         <AppShell
           appName="Cert Manager"
+          navigation="bottom-tabs"
           nav={nav}
           searchContent={searchContent}
           actions={
@@ -276,7 +277,6 @@ function AppRoutes() {
             </Routes>
           </Suspense>
         </AppShell>
-        <BottomTabBarSpacer />
         <BottomTabBar primary={primaryNav} more={moreNav} />
         {/* Bottom toasts sit above the bottom tab bar (3.5rem plus the phone's safe area) instead of covering it. */}
         <Toaster offset={{ bottom: tabBarClearance }} mobileOffset={{ bottom: tabBarClearance }} />
