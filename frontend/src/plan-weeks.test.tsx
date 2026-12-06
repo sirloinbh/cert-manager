@@ -112,10 +112,15 @@ test('the 12 weeks page counts the tasks done and the exams of each week', async
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [exam] })],
   ]);
   view(<Weeks today={today} />);
-  const items = await screen.findAllByRole('listitem');
+  await screen.findByRole('region', { name: 'Study tasks due per day' });
+  const weekList = screen.getAllByRole('list').find((list) => list.className.includes('divide-y'));
+  const items = within(must(weekList)).getAllByRole('listitem');
   expect(items).toHaveLength(12);
   expect(within(must(items[0])).getByText('1 of 2 tasks done · 1 exam')).toBeInTheDocument();
   expect(within(must(items[1])).getByText('No tasks')).toBeInTheDocument();
+  // #290 The heatmap gives each day's count in words.
+  const heat = screen.getByRole('region', { name: 'Study tasks due per day' });
+  expect(within(heat).getByLabelText(/November 26, 2026: 1 tasks/)).toBeInTheDocument();
 });
 
 test('the dashboard card shows the progress of each plan, or says there is none', async () => {

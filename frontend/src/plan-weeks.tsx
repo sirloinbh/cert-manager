@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 
 import { certificationApi, type CertificationPaths } from './certification-data';
 import { ErrorState } from './components/error-state/error-state';
+import { Heatmap } from './components/month-calendar/heatmap';
 import { addDays, weekDays, weekStart } from './components/period-nav/periods';
 import { Button } from './components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './components/ui/card';
@@ -150,6 +151,11 @@ export function Weeks({ today }: { today: string }) {
         )
       : undefined;
   const most = Math.max(1, ...(weeks ?? []).map((week) => week.tasks));
+  // #290 Tasks due on each day, for the heatmap; the week list below is its text version.
+  const perDay: Record<string, number> = {};
+  for (const task of tasks.state === 'ok' ? tasks.data.tasks : []) {
+    if (task.dueDate !== null) perDay[task.dueDate] = (perDay[task.dueDate] ?? 0) + 1;
+  }
   return (
     <Card>
       <CardHeader>
@@ -167,6 +173,16 @@ export function Weeks({ today }: { today: string }) {
               if (tasks.state === 'error') tasks.retry();
               if (goals.state === 'error') goals.retry();
             }}
+          />
+        ) : null}
+        {weeks ? (
+          <Heatmap
+            label="Study tasks due per day"
+            unit="tasks"
+            values={perDay}
+            bands={[1, 3, 5]}
+            from={first}
+            to={last}
           />
         ) : null}
         {weeks ? (

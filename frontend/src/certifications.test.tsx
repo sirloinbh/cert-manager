@@ -76,6 +76,12 @@ function fakeApi(
     // The attempt and plan screens have their own tests.
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
     ['GET', /\/api\/certifications\/\d+\/attempts/, () => reply(200, { today, attempts: [] })],
+    // #290 The dashboard summary's "tasks left this week" card asks for the week.
+    [
+      'GET',
+      /\/api\/study-tasks\?from=.*/,
+      () => reply(200, { today, from: today, to: today, tasks: [] }),
+    ],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: [] })],
     ['GET', '/api/study-tasks/progress', () => reply(200, { goals: options.progress ?? [] })],
     ['GET', /\/api\/certifications\/\d+\/plan/, () => reply(200, { today, stages: [] })],
@@ -423,6 +429,23 @@ test('the dashboard card lists the nearest exams still ahead and links to each g
   ]);
   fireEvent.click(within(card as HTMLElement).getByRole('link', { name: '토익' }));
   expect(window.location.pathname).toBe('/certifications/1');
+});
+
+test('the summary leads with number cards that link to their detail (#290)', async () => {
+  fakeApi([toeic, awsCp, engineer, license]);
+  open('/dashboard');
+  const numbers = await screen.findByRole('group', { name: 'Summary numbers' });
+  const days = await within(numbers).findByRole('link', { name: /Days to the next exam/ });
+  expect(days).toHaveTextContent('21');
+  expect(days).toHaveTextContent('AWS Cloud Practitioner');
+  expect(days).toHaveAttribute('href', '/certifications/2');
+  expect(within(numbers).getByRole('link', { name: /Study tasks left this week/ })).toHaveAttribute(
+    'href',
+    '/dashboard?view=week',
+  );
+  expect(
+    within(numbers).getByRole('link', { name: /Certificates expiring soon/ }),
+  ).toBeInTheDocument();
 });
 
 test('the issuer field offers the issuers already used and still takes a new one', async () => {

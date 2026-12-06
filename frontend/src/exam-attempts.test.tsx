@@ -73,6 +73,12 @@ function fakeApi(
       '/api/exam-attempts/latest',
       () => reply(200, { today, attempts: options.latest ?? [] }),
     ],
+    // #290 The dashboard summary's "tasks left this week" card asks for the week.
+    [
+      'GET',
+      /\/api\/study-tasks\?from=.*/,
+      () => reply(200, { today, from: today, to: today, tasks: [] }),
+    ],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: [] })],
     ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],
     ['GET', '/api/certifications/1/plan', () => reply(200, { today, stages: [] })],
