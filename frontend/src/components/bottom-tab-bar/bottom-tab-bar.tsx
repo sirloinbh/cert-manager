@@ -1,7 +1,8 @@
-import { Ellipsis, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
+import { MoreIcon } from '../../lib/icons';
 import { ICON_SIZE } from '../../lib/icons';
 import { cn } from '../../lib/utils';
 import type { NavItem } from '../layout/app-shell';
@@ -75,7 +76,7 @@ function BottomTabBar({
               onClick={() => setOpen(true)}
               className={tabClass}
             >
-              <TabContent Icon={Ellipsis} label={moreLabel} />
+              <TabContent Icon={MoreIcon} label={moreLabel} />
             </button>
           </li>
         </ul>
