@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '
 
 // The phone's main navigation (#286): the primary pages as tabs fixed at the bottom, and a More tab that opens the
 // other pages in a bottom sheet (Sheet, side="bottom"). From md (768px) the AppShell sidebar takes over and this bar is hidden.
-// The bar sits outside AppShell, so the page gets `BottomTabBarSpacer` to keep its last lines clear of the bar.
+// The bar sits outside AppShell, which reserves its room with navigation="bottom-tabs".
 
 const tabClass =
   'flex min-h-14 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 px-1 text-caption font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 aria-[current=page]:text-primary';
@@ -111,9 +111,4 @@ function BottomTabBar({
   );
 }
 
-// Empty space as tall as the bar, shown only where the bar is, so page content is not covered.
-function BottomTabBarSpacer() {
-  return <div aria-hidden className="h-[calc(3.5rem+env(safe-area-inset-bottom))] md:hidden" />;
-}
-
-export { BottomTabBar, BottomTabBarSpacer };
+export { BottomTabBar };
