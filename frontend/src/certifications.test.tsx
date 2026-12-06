@@ -437,6 +437,37 @@ test('the issuer field offers the issuers already used and still takes a new one
   expect(field).toHaveValue('Pearson');
 });
 
+test('the goal list is searched, filtered and sorted, and it stays in the address (#288)', async () => {
+  fakeApi([toeic, awsCp, engineer]);
+  open('/certifications');
+  await screen.findByRole('link', { name: '토익' });
+  fireEvent.change(screen.getByLabelText('Search goals'), { target: { value: '토익' } });
+  expect(window.location.search).toBe('?q=%ED%86%A0%EC%9D%B5');
+  expect(screen.queryByRole('link', { name: '정보처리기사' })).toBeNull();
+  // Nothing matches: the no-filter-results state offers Reset filters.
+  fireEvent.change(screen.getByLabelText('Search goals'), { target: { value: 'zzzz' } });
+  expect(await screen.findByText('No goals match these filters')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reset filters' }));
+  expect(window.location.search).toBe('');
+  expect(await screen.findByRole('link', { name: '토익' })).toBeInTheDocument();
+  // A category chip filters and is kept in the address.
+  const chips = screen.getAllByRole('group', { name: 'Category' })[0];
+  fireEvent.click(within(chips).getByRole('button', { name: 'Development' }));
+  expect(window.location.search).toContain('category=dev');
+});
+
+test('an address with a search opens the list already filtered, and Earned goals show the badge (#288)', async () => {
+  const failed = goal({ id: 5, name: 'OPIc', category: 'english', status: 'failed' });
+  fakeApi([toeic, failed, license]);
+  open('/certifications?q=opic');
+  await screen.findByRole('link', { name: 'OPIc' });
+  expect(screen.queryByRole('link', { name: '토익' })).toBeNull();
+  expect(screen.getByLabelText('Search goals')).toHaveValue('opic');
+  fireEvent.click(screen.getByRole('radio', { name: 'Earned' }));
+  const row = (await screen.findByRole('link', { name: '운전면허' })).closest('li')!;
+  expect(within(row).getByRole('heading', { name: 'Passed' })).toBeInTheDocument();
+});
+
 test('a form with problems lists them above, marks the fields and sends nothing (#287)', async () => {
   const { sent } = fakeApi();
   open('/certifications/new');

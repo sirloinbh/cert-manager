@@ -3,13 +3,20 @@ import { Link, useSearchParams } from 'react-router';
 
 import {
   asCertificationView,
+  categories,
   categoryLabels,
   type CertificationPaths,
   certificationViews,
   groupByCategory,
   inView,
+  statuses,
+  statusLabels,
 } from '../certification-data';
+import { AchievementBadge } from '../components/achievement/achievement-badge';
+import { NoFilterResults } from '../components/empty-states/empty-states';
 import { ErrorState } from '../components/error-state/error-state';
+import { ListToolbar } from '../components/list-toolbar/list-toolbar';
+import { SearchFilters } from '../components/search-filter/search-filters';
 import { Button } from '../components/ui/button';
 import { EmptyState } from '../components/ui/empty-state';
 import { PageHeader } from '../components/ui/page-header';
@@ -19,6 +26,13 @@ import { AddIcon } from '../lib/icons';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
+import {
+  filterGoals,
+  goalFiltersChanged,
+  goalSorts,
+  readGoalFilters,
+  writeGoalFilters,
+} from './list-filter';
 import { ExamDate, StatusBadge, ToEarnDetails } from './shared';
 import { goalSummary, loadList, loadProgress } from './shared-data';
 
@@ -33,7 +47,12 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
       ? progressLoaded.data.goals.map((goal) => [goal.certificationId, goal])
       : [],
   );
-  const shown = loaded.state === 'ok' ? inView(loaded.data.certifications, view) : [];
+  const filters = readGoalFilters(params);
+  const inThisView = loaded.state === 'ok' ? inView(loaded.data.certifications, view) : [];
+  const shown = filterGoals(inThisView, filters);
+  const setFilters = (next: typeof filters) =>
+    setParams(new URLSearchParams(writeGoalFilters(next, params)), { replace: true });
+  const reset = () => setFilters({ search: '', categories: [], statuses: [], sort: 'exam' });
   const addButton = (
     <Button asChild>
       <Link to={paths.create}>
@@ -63,6 +82,59 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
           }
         />
       ) : null}
+      {loaded.state === 'ok' && inThisView.length > 0 ? (
+        <div className="flex flex-col gap-3">
+          <ListToolbar
+            aria-label="Search and sort goals"
+            search={{
+              label: 'Search goals',
+              value: filters.search,
+              placeholder: 'Name or issuer',
+              onChange: (search) => setFilters({ ...filters, search }),
+            }}
+            sort={{
+              label: 'Sort by',
+              value: filters.sort,
+              options: goalSorts.map((option) => ({ ...option })),
+              onChange: (sort) =>
+                setFilters({ ...filters, sort: sort === 'name' ? 'name' : 'exam' }),
+            }}
+            resultCount={shown.length}
+            active={goalFiltersChanged(filters)}
+            onReset={reset}
+          />
+          <SearchFilters
+            groups={[
+              {
+                id: 'category',
+                label: 'Category',
+                options: categories.map((value) => ({ value, label: categoryLabels[value] })),
+                value: filters.categories,
+              },
+              ...(view === 'to-earn'
+                ? [
+                    {
+                      id: 'status',
+                      label: 'Status',
+                      options: statuses
+                        .filter((value) => value !== 'passed')
+                        .map((value) => ({ value, label: statusLabels[value] })),
+                      value: filters.statuses,
+                    },
+                  ]
+                : []),
+            ]}
+            onChange={(group, value) =>
+              setFilters(
+                group === 'category'
+                  ? { ...filters, categories: value as typeof filters.categories }
+                  : { ...filters, statuses: value as typeof filters.statuses },
+              )
+            }
+            onClearAll={() => setFilters({ ...filters, categories: [], statuses: [] })}
+          />
+        </div>
+      ) : null}
       {loaded.state === 'ok' && loaded.data.certifications.length === 0 ? (
         <EmptyState
           className="break-keep"
@@ -72,7 +144,7 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
           action={addButton}
         />
       ) : null}
-      {loaded.state === 'ok' && loaded.data.certifications.length > 0 && shown.length === 0 ? (
+      {loaded.state === 'ok' && loaded.data.certifications.length > 0 && inThisView.length === 0 ? (
         <EmptyState
           className="break-keep"
           icon={<Award />}
@@ -83,6 +155,9 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
               : 'Every goal is passed. Add a goal to plan the next one.'
           }
         />
+      ) : null}
+      {loaded.state === 'ok' && inThisView.length > 0 && shown.length === 0 ? (
+        <NoFilterResults subject="goals" onReset={reset} />
       ) : null}
       {loaded.state === 'ok'
         ? groupByCategory(shown).map(({ category, items }) => (
@@ -119,7 +194,11 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
                           </p>
                         ) : null}
                       </div>
-                      <StatusBadge status={item.status} />
+                      {view === 'earned' ? (
+                        <AchievementBadge title="Passed" earned className="shrink-0" />
+                      ) : (
+                        <StatusBadge status={item.status} />
+                      )}
                     </div>
                     <p className="text-body-sm">
                       <ExamDate item={item} />
