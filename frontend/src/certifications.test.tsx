@@ -474,7 +474,7 @@ test('the goal list is searched, filtered and sorted, and it stays in the addres
   expect(window.location.search).toBe('');
   expect(await screen.findByRole('link', { name: '토익' })).toBeInTheDocument();
   // A category chip filters and is kept in the address.
-  const chips = screen.getAllByRole('group', { name: 'Category' })[0];
+  const chips = must(screen.getAllByRole('group', { name: 'Category' })[0]);
   fireEvent.click(within(chips).getByRole('button', { name: 'Development' }));
   expect(window.location.search).toContain('category=dev');
 });
