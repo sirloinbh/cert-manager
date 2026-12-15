@@ -153,3 +153,33 @@ export function scopedPool(pool: Pool): Pool {
     },
   });
 }
+
+/** Runs `work` as `userId`: every query of a `scopedPool` inside it uses that user. */
+export function runAsUser<T>(userId: string, work: () => T): T {
+  return current.run({ userId, owner: true }, work);
+}
+
+/**
+ * The AI tools run for the user the signed call names (`caller.owner`) (#276, stage 3). A read tool queries the
+ * pool, so it runs inside `runAsUser`; a write tool gets a transaction client opened before the call, so the user
+ * is set for that transaction only (`set_config(..., true)`).
+ */
+export function toolsAsCaller<
+  T extends { access: 'read' | 'write'; run: (...args: never[]) => Promise<unknown> },
+>(list: readonly T[]): T[] {
+  return list.map((tool) => ({
+    ...tool,
+    run: async (
+      input: unknown,
+      context: { db: { query: Pool['query'] }; caller: { owner: string } },
+    ) => {
+      const run = tool.run as unknown as (i: unknown, c: unknown) => Promise<unknown>;
+      if (tool.access === 'read') return runAsUser(context.caller.owner, () => run(input, context));
+      await context.db.query('SELECT set_config($1, $2, true)', [
+        USER_SETTING,
+        context.caller.owner,
+      ]);
+      return run(input, context);
+    },
+  }));
+}
