@@ -155,7 +155,7 @@ export function scopedPool(pool: Pool): Pool {
 }
 
 /** Runs `work` as `userId`: every query of a `scopedPool` inside it uses that user. */
-export function runAsUser<T>(userId: string, work: () => T): T {
+function runAsUser<T>(userId: string, work: () => T): T {
   return current.run({ userId, owner: true }, work);
 }
 
