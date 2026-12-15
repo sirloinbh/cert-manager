@@ -29,6 +29,10 @@ const routes: Record<string, Operation> = {
     public: true,
   },
   'GET /api/me': { summary: 'Get the signed-in user', status: [200, 401, 503] },
+  'GET /api/me/summary': {
+    summary: 'Count the signed-in user’s records for the account center',
+    status: [200, 401, 503],
+  },
 
   'GET /api/grade-scales': { summary: 'List the grade scales a goal can use', status: [200] },
   'GET /api/certifications': {
