@@ -18,7 +18,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
-import { scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -30,6 +30,8 @@ export function createApp(
     today?: () => string;
     requestsPerMinute?: number | undefined;
     auth?: express.RequestHandler | undefined;
+    // Who may use the API while the database does not keep users apart (#276); see user-scope.ts. Unset: everyone.
+    access?: Access | undefined;
     // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
     toolsPublicKey?: string | undefined;
     // #238 Where certificate files live. None: uploads and downloads answer 503, everything else works.
@@ -60,7 +62,7 @@ export function createApp(
   // #116: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {
     app.use('/api', options.auth);
-    app.use('/api', userScope());
+    app.use('/api', userScope(options.access));
   }
   app.get('/api/me', meHandler);
   // The create routes take an Idempotency-Key (#282): a repeated key answers with the first result.

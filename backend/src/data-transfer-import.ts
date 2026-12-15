@@ -6,6 +6,7 @@ import { onlyRow } from './data/rows.js';
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
+import { currentIsOwner } from './user-scope.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
 // a row whose natural key is already in the database is skipped and never overwritten, and every other
@@ -276,7 +277,9 @@ export async function mergeImport(
   }
 
   // Merge keeps what exists: the Level section is restored only while the Level menu is empty.
-  if (file.level) result.level = await restoreLevel(client, file.level, 'merge');
+  // Another user's import never touches the owner's Level tables (no user_id yet).
+  if (file.level && currentIsOwner())
+    result.level = await restoreLevel(client, file.level, 'merge');
 
   return result;
 }

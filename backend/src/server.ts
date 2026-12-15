@@ -5,6 +5,7 @@ import { listenHost, sharedAuth } from './standard/auth.js';
 import { createPool } from './standard/db.js';
 import { schedulePurge } from './standard/idempotency.js';
 import { storageFromEnv } from './storage-s3.js';
+import { accessFromEnv } from './user-scope.js';
 
 const port = Number(process.env['PORT'] ?? 3106);
 // #139: fail fast with a clear message instead of a late connection error.
@@ -16,8 +17,11 @@ pool.on('error', (error) => console.error('Idle database client error:', error.m
 // #1471 Stored Idempotency-Key answers expire after a day; this deletes them every few hours.
 schedulePurge(pool);
 const auth = sharedAuth();
+// Who may use the API while the database role does not keep users apart (#276); refuses to start without OWNER_USER_ID.
+const access = auth ? await accessFromEnv(pool) : undefined;
 const server = createApp(pool, {
   auth,
+  access,
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
   // #238 Without FILE_BUCKET the file calls answer 503 and the rest works.
   storage: storageFromEnv(),
