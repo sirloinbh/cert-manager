@@ -18,7 +18,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
-import { type Access, scopedPool, userScope } from './user-scope.js';
+import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
@@ -83,7 +83,8 @@ export function createApp(
   // token, not the session, is the check. shared-ai signs the tool and jti claims, so the app requires them.
   registerToolRoutes(app, {
     app: 'cert-manager',
-    tools,
+    // With the sign-in on, a tool call runs as the user its signed token names (#276).
+    tools: options.auth ? toolsAsCaller(tools) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
