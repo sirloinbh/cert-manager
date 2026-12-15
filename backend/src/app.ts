@@ -18,13 +18,14 @@ import { registerLevelRoutes } from './standard/level.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
+import { scopedPool, userScope } from './user-scope.js';
 
 // DATE columns stay YYYY-MM-DD strings so the service time zone never shifts them.
 types.setTypeParser(1082, (value) => value);
 setInt8Parser(types);
 
 export function createApp(
-  pool: Pool,
+  basePool: Pool,
   options: {
     today?: () => string;
     requestsPerMinute?: number | undefined;
@@ -35,6 +36,9 @@ export function createApp(
     storage?: ObjectStorage | undefined;
   } = {},
 ) {
+  // With the sign-in on, every request's queries run as the signed-in user (#276). Jobs started outside the app
+  // and a local run without sign-in use the plain pool.
+  const pool = options.auth ? scopedPool(basePool) : basePool;
   const today = options.today ?? (() => serviceDate());
   const app = express();
   app.disable('x-powered-by');
@@ -54,7 +58,10 @@ export function createApp(
     res.json({ ok: true, service: 'cert-manager', today: today() });
   });
   // #116: the shared sign-in guards every /api route except /api/health, before any route registers.
-  if (options.auth) app.use('/api', options.auth);
+  if (options.auth) {
+    app.use('/api', options.auth);
+    app.use('/api', userScope());
+  }
   app.get('/api/me', meHandler);
   // The create routes take an Idempotency-Key (#282): a repeated key answers with the first result.
   app.use(
