@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 
 import { exportLevel, type LevelBackup } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
+import { currentIsOwner } from './user-scope.js';
 
 // Personal data backup (#210). Which tables leave the database, in which columns, and how they are written.
 
@@ -168,13 +169,20 @@ export async function readExport(
     for (const table of exportTables) {
       tables[table.name] = (await client.query<Record<string, unknown>>(table.select)).rows;
     }
-    level = await exportLevel(client);
+    // The Level data is the owner's alone (no user_id yet): another user's file has no such section (#1631).
+    if (currentIsOwner()) level = await exportLevel(client);
   } finally {
     await client.query('ROLLBACK');
   }
   // The files come after the snapshot is closed, so a slow storage never holds a transaction open.
   const files = await attachFiles(tables['courseCertificates'] ?? [], storage, withFiles);
-  return { version: exportVersion, exportedAt: now.toISOString(), tables, files, level };
+  return {
+    version: exportVersion,
+    exportedAt: now.toISOString(),
+    tables,
+    files,
+    ...(level ? { level } : {}),
+  };
 }
 
 /** Puts each certificate's file beside its row as base64 (`file`) and removes the storage key from the row. */
