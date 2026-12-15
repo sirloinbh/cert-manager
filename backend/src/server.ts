@@ -23,6 +23,7 @@ const server = createApp(pool, {
   auth,
   access,
   toolsPublicKey: process.env['AI_TOOLS_PUBLIC_KEY'],
+  meSummaryToken: process.env['ME_SUMMARY_TOKEN'],
   // #238 Without FILE_BUCKET the file calls answer 503 and the rest works.
   storage: storageFromEnv(),
 }).listen(port, listenHost(auth !== undefined), () => console.log(`API http://localhost:${port}`));

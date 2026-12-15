@@ -15,6 +15,7 @@ import { setInt8Parser } from './standard/db.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
+import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
 import type { ObjectStorage } from './storage.js';
@@ -34,6 +35,8 @@ export function createApp(
     access?: Access | undefined;
     // shared-ai's public key (project-standards#711). None by default: /internal/tools is then a JSON 404.
     toolsPublicKey?: string | undefined;
+    // The token shared-auth sends to read a user's summary (#1600). None: only the signed-in route exists.
+    meSummaryToken?: string | undefined;
     // #238 Where certificate files live. None: uploads and downloads answer 503, everything else works.
     storage?: ObjectStorage | undefined;
   } = {},
@@ -79,6 +82,19 @@ export function createApp(
   registerDataTransferRoutes(app, pool, today, options.storage);
   // #266: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
+  // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.
+  registerMeSummary(app, {
+    app: 'cert-manager',
+    pool,
+    tables: [
+      ['certifications', 'updated_at'],
+      ['exam_attempts', 'updated_at'],
+      ['study_stages', 'updated_at'],
+      ['study_tasks', 'updated_at'],
+      ['course_certificates', 'updated_at'],
+    ],
+    serviceToken: options.meSummaryToken,
+  });
   // AI tools for shared-ai on /internal/tools: outside /api, so nginx never forwards them and the signed call
   // token, not the session, is the check. shared-ai signs the tool and jti claims, so the app requires them.
   registerToolRoutes(app, {
