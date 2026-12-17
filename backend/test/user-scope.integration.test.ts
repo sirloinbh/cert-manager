@@ -140,6 +140,169 @@ test(
   },
 );
 
+// #276 stage 3: every route family, with two users. User A creates a record in each family; user B must not read,
+// change or delete it, and B's own records stay B's. The import is a merge into the signed-in user's account only.
+test('two users keep every route family apart, import included', { skip: !url }, async (t) => {
+  const admin = await scratchSchema(t);
+  const role = `ur_${process.pid}`;
+  await admin.query(`DROP OWNED BY ${role}`).catch(() => undefined);
+  await admin.query(`DROP ROLE IF EXISTS ${role}`);
+  await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD 'pw' NOSUPERUSER NOBYPASSRLS`);
+  await admin.query(`GRANT USAGE ON SCHEMA ${SCHEMA}, public TO ${role}`);
+  await admin.query(`GRANT ALL ON ALL TABLES IN SCHEMA ${SCHEMA} TO ${role}`);
+  await admin.query(`GRANT ALL ON ALL SEQUENCES IN SCHEMA ${SCHEMA} TO ${role}`);
+  const roleUrl = new URL(url ?? '');
+  roleUrl.username = role;
+  roleUrl.password = 'pw';
+  const rolePool = new Pool({
+    connectionString: roleUrl.toString(),
+    options: `-c search_path=${SCHEMA},public`,
+  });
+  admin.cleanups.push(async () => {
+    await rolePool.end();
+    await admin.query(`DROP OWNED BY ${role}`);
+    await admin.query(`DROP ROLE ${role}`);
+  });
+
+  await withApi(
+    rolePool,
+    async (call) => {
+      const a = as('user-a');
+      const b = as('user-b');
+      const made = async (path: string, body: object, key: string) => {
+        const res = await call(path, { method: 'POST', headers: a, body });
+        assert.equal(res.status, 201, `${path}: ${JSON.stringify(res.data)}`);
+        return (res.data[key] as { id: number }).id;
+      };
+      const refused = async (method: string, path: string, body?: object) => {
+        const res = await call(path, { method, headers: b, ...(body ? { body } : {}) });
+        assert.equal(res.status, 404, `${method} ${path} by user B: ${JSON.stringify(res.data)}`);
+      };
+
+      const cert = await made(
+        '/api/certifications',
+        { name: 'Zeta Only', category: 'dev' },
+        'certification',
+      );
+      const stage = await made(
+        `/api/certifications/${String(cert)}/stages`,
+        { title: 'Stage A', startDate: '2027-01-01', endDate: '2027-01-31' },
+        'stage',
+      );
+      const task = await made(
+        `/api/study-stages/${String(stage)}/tasks`,
+        { title: 'Task A' },
+        'task',
+      );
+      const attempt = await made(
+        `/api/certifications/${String(cert)}/attempts`,
+        { examDate: '2027-02-01', outcome: 'waiting' },
+        'attempt',
+      );
+      const action = await made(
+        '/api/user-actions',
+        { title: 'Action A', remindFrom: '2027-01-01' },
+        'action',
+      );
+      const course = await made(
+        '/api/course-certificates',
+        { title: 'Course A', completedOn: '2027-01-02', hours: 3 },
+        'courseCertificate',
+      );
+
+      // B cannot reach A's records by id, or write to A's parents.
+      await refused('PUT', `/api/certifications/${String(cert)}`, {
+        name: 'Hijack',
+        category: 'dev',
+      });
+      await refused('PATCH', `/api/certifications/${String(cert)}/status`, { status: 'studying' });
+      await refused('GET', `/api/certifications/${String(cert)}/attempts`);
+      await refused('POST', `/api/certifications/${String(cert)}/attempts`, {
+        examDate: '2027-03-01',
+        outcome: 'waiting',
+      });
+      await refused('PUT', `/api/certifications/${String(cert)}/attempts/${String(attempt)}`, {
+        examDate: '2027-03-01',
+        outcome: 'waiting',
+      });
+      await refused('DELETE', `/api/certifications/${String(cert)}/attempts/${String(attempt)}`);
+      await refused('GET', `/api/certifications/${String(cert)}/plan`);
+      await refused('POST', `/api/certifications/${String(cert)}/stages`, {
+        title: 'B stage',
+        startDate: '2027-01-01',
+        endDate: '2027-01-31',
+      });
+      await refused('PUT', `/api/study-stages/${String(stage)}`, {
+        title: 'Hijack',
+        startDate: '2027-01-01',
+        endDate: '2027-01-31',
+      });
+      await refused('POST', `/api/study-stages/${String(stage)}/tasks`, { title: 'B task' });
+      await refused('PUT', `/api/study-tasks/${String(task)}`, { title: 'Hijack' });
+      await refused('PATCH', `/api/study-tasks/${String(task)}/completion`, { completed: true });
+      await refused('DELETE', `/api/study-tasks/${String(task)}`);
+      await refused('DELETE', `/api/study-stages/${String(stage)}`);
+      await refused('PUT', `/api/user-actions/${String(action)}/completion`, { completed: true });
+      await refused('DELETE', `/api/user-actions/${String(action)}`);
+      await refused('GET', `/api/course-certificates/${String(course)}`);
+      await refused('PUT', `/api/course-certificates/${String(course)}`, {
+        title: 'Hijack',
+        completedOn: '2027-01-02',
+        hours: 3,
+      });
+      await refused('DELETE', `/api/course-certificates/${String(course)}`);
+
+      // B's lists, search and summaries hold nothing of A's.
+      for (const path of [
+        '/api/certifications',
+        '/api/exam-attempts/latest',
+        '/api/study-tasks/today',
+        '/api/study-tasks?from=2027-01-01&to=2027-12-31',
+        '/api/study-tasks/progress',
+        '/api/user-actions',
+        '/api/course-certificates',
+        '/api/search?q=Zeta',
+        '/api/search?q=Action',
+      ]) {
+        const res = await call(path, { headers: b });
+        assert.equal(res.status, 200, `${path}: ${JSON.stringify(res.data)}`);
+        assert.equal(
+          /Zeta|Stage A|Task A|Action A|Course A/.test(JSON.stringify(res.data)),
+          false,
+          `${path} shows user A's data to user B`,
+        );
+      }
+      const searchA = await call('/api/search?q=Zeta', { headers: a });
+      assert.match(JSON.stringify(searchA.data), /Zeta Only/);
+
+      // The import merges the file into the signed-in user's account only: B imports A's export and gets their
+      // own copies; A's records stay one each.
+      const fileA = await call('/api/data-transfer/export', { headers: a });
+      const imported = await call('/api/data-transfer/import', {
+        method: 'POST',
+        headers: b,
+        body: fileA.data,
+      });
+      assert.equal(imported.status, 200, JSON.stringify(imported.data));
+      const listB = await call('/api/certifications', { headers: b });
+      assert.equal(
+        JSON.stringify(listB.data).split('Zeta Only').length - 1,
+        1,
+        'B holds their own copy',
+      );
+      const listA = await call('/api/certifications', { headers: a });
+      assert.equal(
+        JSON.stringify(listA.data).split('Zeta Only').length - 1,
+        1,
+        'A still holds one',
+      );
+      const again = await call(`/api/certifications/${String(cert)}`, { headers: a });
+      assert.equal(again.status, 200, 'A’s record was not replaced or removed by B’s import');
+    },
+    { auth: asHeader, access: { ownerUserId: 'owner', isolated: true } },
+  );
+});
+
 test(
   'every table is either shared on purpose or scoped to a user with a forced policy',
   { skip: !url },
