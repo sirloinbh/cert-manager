@@ -84,6 +84,7 @@
     "frontend/src/lib/retry-keys.test.ts",
     "frontend/src/lib/retry-keys.ts",
     "frontend/src/lib/theme-config.ts",
+    "frontend/src/lib/user-settings.ts",
     "frontend/src/lib/theme.test.ts",
     "frontend/src/lib/theme.ts",
     "frontend/src/lib/use-ai-chat.ts",
