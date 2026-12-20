@@ -18,6 +18,7 @@ import { registerLevelRoutes } from './standard/level.js';
 import { registerMeSummary } from './standard/me-summary.js';
 import { apiRateLimit } from './standard/rate-limit.js';
 import { registerToolRoutes } from './standard/tools.js';
+import { settingsHandlers } from './standard/user-settings.js';
 import type { ObjectStorage } from './storage.js';
 import { type Access, scopedPool, toolsAsCaller, userScope } from './user-scope.js';
 
@@ -80,6 +81,10 @@ export function createApp(
   registerUserActionRoutes(app, pool, today);
   registerSearchRoutes(app, pool);
   registerDataTransferRoutes(app, pool, today, options.storage);
+  // #1327: per-user time zone, weight unit and currency; `saved: false` tells the first-run guide to show.
+  const settings = settingsHandlers(pool);
+  app.get('/api/settings', settings.get);
+  app.put('/api/settings', settings.put);
   // #266: the Level menu (central module, project-standards#1268).
   registerLevelRoutes(app, pool);
   // #1600: what the account center shows for "my apps": counts and last activity of the user's records, no content.

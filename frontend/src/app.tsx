@@ -19,6 +19,7 @@ import { SegmentedControl } from './components/ui/segmented-control';
 import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DashboardKpis } from './dashboard-kpis';
+import { FirstRunGuide } from './first-run-guide';
 import { type Health, healthText } from './health';
 import { serviceToday } from './lib/format';
 import { DashboardIcon, SettingsIcon } from './lib/icons';
@@ -203,87 +204,95 @@ function AppRoutes() {
   return (
     <BrowserRouter useTransitions={false}>
       <SignInGate>
-        <AppShell
-          appName="Cert Manager"
-          navigation="bottom-tabs"
-          nav={nav}
-          searchContent={searchContent}
-          actions={
-            <>
-              <UserActionAlerts />
-              <AccountActions />
-            </>
-          }
-        >
-          <OfflineBanner />
-          <Suspense
-            fallback={
-              <div role="status" aria-label="Loading the page">
-                <Skeleton className="h-40 w-full" />
-              </div>
+        <FirstRunGuide>
+          <AppShell
+            appName="Cert Manager"
+            navigation="bottom-tabs"
+            nav={nav}
+            searchContent={searchContent}
+            actions={
+              <>
+                <UserActionAlerts />
+                <AccountActions />
+              </>
             }
           >
-            <Routes>
-              <Route
-                path={pages.today}
-                element={
-                  <Page title="Today" health={health}>
-                    <TodayTasks paths={certificationPaths} />
-                  </Page>
-                }
-              />
-              {/* #244 Week and 12 weeks are views of the Dashboard. */}
-              <Route
-                path="/week"
-                element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
-              />
-              <Route
-                path="/weeks"
-                element={<Navigate to={`${pages.dashboard}?view=12weeks`} replace />}
-              />
-              <Route
-                path={pages.dashboard}
-                element={
-                  <Page title="Dashboard" health={health}>
-                    <DashboardViews today={today} />
-                  </Page>
-                }
-              />
-              <Route
-                path={pages.certifications}
-                element={<CertificationList paths={certificationPaths} />}
-              />
-              <Route
-                path={pages.newCertification}
-                element={<NewCertification paths={certificationPaths} />}
-              />
-              <Route
-                path={pages.certification}
-                element={<CertificationDetail paths={certificationPaths} />}
-              />
-              <Route
-                path={pages.editCertification}
-                element={<EditCertification paths={certificationPaths} />}
-              />
-              <Route path={pages.courseCertificates} element={<CourseCertificates />} />
-              {/* #266 LevelPage renders its own header, like the course certificates page. */}
-              <Route path={pages.level} element={<LevelPage goal="Certifications and English" />} />
-              <Route
-                path={pages.settings}
-                element={
-                  <Page title="Settings" health={health}>
-                    <DataExport />
-                    <DataImport />
-                  </Page>
-                }
-              />
-              <Route path="*" element={<Navigate to={pages.today} replace />} />
-            </Routes>
-          </Suspense>
-        </AppShell>
-        <BottomTabBar primary={primaryNav} more={moreNav} />
-        {/* Bottom toasts sit above the bottom tab bar (3.5rem plus the phone's safe area) instead of covering it. */}
-        <Toaster offset={{ bottom: tabBarClearance }} mobileOffset={{ bottom: tabBarClearance }} />
+            <OfflineBanner />
+            <Suspense
+              fallback={
+                <div role="status" aria-label="Loading the page">
+                  <Skeleton className="h-40 w-full" />
+                </div>
+              }
+            >
+              <Routes>
+                <Route
+                  path={pages.today}
+                  element={
+                    <Page title="Today" health={health}>
+                      <TodayTasks paths={certificationPaths} />
+                    </Page>
+                  }
+                />
+                {/* #244 Week and 12 weeks are views of the Dashboard. */}
+                <Route
+                  path="/week"
+                  element={<Navigate to={`${pages.dashboard}?view=week`} replace />}
+                />
+                <Route
+                  path="/weeks"
+                  element={<Navigate to={`${pages.dashboard}?view=12weeks`} replace />}
+                />
+                <Route
+                  path={pages.dashboard}
+                  element={
+                    <Page title="Dashboard" health={health}>
+                      <DashboardViews today={today} />
+                    </Page>
+                  }
+                />
+                <Route
+                  path={pages.certifications}
+                  element={<CertificationList paths={certificationPaths} />}
+                />
+                <Route
+                  path={pages.newCertification}
+                  element={<NewCertification paths={certificationPaths} />}
+                />
+                <Route
+                  path={pages.certification}
+                  element={<CertificationDetail paths={certificationPaths} />}
+                />
+                <Route
+                  path={pages.editCertification}
+                  element={<EditCertification paths={certificationPaths} />}
+                />
+                <Route path={pages.courseCertificates} element={<CourseCertificates />} />
+                {/* #266 LevelPage renders its own header, like the course certificates page. */}
+                <Route
+                  path={pages.level}
+                  element={<LevelPage goal="Certifications and English" />}
+                />
+                <Route
+                  path={pages.settings}
+                  element={
+                    <Page title="Settings" health={health}>
+                      <DataExport />
+                      <DataImport />
+                    </Page>
+                  }
+                />
+                <Route path="*" element={<Navigate to={pages.today} replace />} />
+              </Routes>
+            </Suspense>
+          </AppShell>
+          <BottomTabBar primary={primaryNav} more={moreNav} />
+          {/* Bottom toasts sit above the bottom tab bar (3.5rem plus the phone's safe area) instead of covering it. */}
+          <Toaster
+            offset={{ bottom: tabBarClearance }}
+            mobileOffset={{ bottom: tabBarClearance }}
+          />
+        </FirstRunGuide>
       </SignInGate>
     </BrowserRouter>
   );
