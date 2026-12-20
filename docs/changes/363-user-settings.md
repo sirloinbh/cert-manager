@@ -10,7 +10,6 @@
 - `frontend/src/first-run-guide.tsx`: until `saved` is true, shows the welcome screen, then the settings form with the browser's time zone filled in. "Skip for now" is remembered in this browser. A failed load never blocks the app. Wrapped around the shell in `app.tsx`.
 - The personal-data backup (`data-transfer.ts`) lists its tables by name and does not include `user_settings` yet: a person can re-enter three settings, and adding it changes the restore format, so it is left out here.
 - Tests: `backend/test/user-settings.integration.test.ts` (needs a test DB; runs in CI), `frontend/src/first-run-guide.test.tsx`; `app.test.tsx` answers `/api/settings`.
-- `knip.json`: ignores `frontend/src/lib/user-settings.ts` (the shared file exports formatters this app does not use yet; knip runs strict here).
 - Also carries the central sync `project-standards@20a5d64` (adds the two `user-settings.ts` files this change uses).
 
 ## Not done
