@@ -19,14 +19,20 @@ const health = (body: object, status = 200) =>
     vi.fn((path: string) =>
       path === '/api/health'
         ? json(body, status)
-        : json({
-            today: '2026-10-26',
-            certifications: [],
-            attempts: [],
-            tasks: [],
-            actions: [],
-            goals: [],
-          }),
+        : path === '/api/settings'
+          ? // #1327: saved settings, so the first-run guide stays out of the way.
+            json({
+              settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+              saved: true,
+            })
+          : json({
+              today: '2026-10-26',
+              certifications: [],
+              attempts: [],
+              tasks: [],
+              actions: [],
+              goals: [],
+            }),
     ),
   );
 

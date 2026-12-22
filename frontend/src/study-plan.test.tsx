@@ -106,6 +106,16 @@ function fakeApi(
       },
     ],
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
+    // #1327: saved settings, so the first-run guide stays out of the way.
+    [
+      'GET',
+      '/api/settings',
+      () =>
+        reply(200, {
+          settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+          saved: true,
+        }),
+    ],
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],

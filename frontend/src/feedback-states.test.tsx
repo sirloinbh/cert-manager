@@ -13,6 +13,16 @@ beforeAll(async () => {
 const today = '2026-10-30';
 const base = [
   ['GET', '/api/health', () => reply(200, { ok: true, today })],
+  // #1327: saved settings, so the first-run guide stays out of the way.
+  [
+    'GET',
+    '/api/settings',
+    () =>
+      reply(200, {
+        settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+        saved: true,
+      }),
+  ],
   ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
   ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: [] })],
   ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],

@@ -66,6 +66,16 @@ function fakeApi(
 
   return fakeRoutes([
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
+    // #1327: saved settings, so the first-run guide stays out of the way.
+    [
+      'GET',
+      '/api/settings',
+      () =>
+        reply(200, {
+          settings: { timeZone: 'Asia/Seoul', weightUnit: 'kg', currency: 'KRW' },
+          saved: true,
+        }),
+    ],
     [
       'GET',
       '/api/user-actions',
