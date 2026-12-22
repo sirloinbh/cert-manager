@@ -63,6 +63,7 @@ test(
             ).map((t) => [t.name, t.annotations.readOnlyHint]),
             [
               ['today_summary', true],
+              ['schedule_items', true],
               ['list_certifications', true],
               ['list_earned_certifications', true],
             ],

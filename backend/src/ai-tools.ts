@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 
 import { listEarned } from './earned-certifications.js';
 import { listCertifications } from './routes/certifications.js';
+import { scheduleItems, scheduleRange } from './schedule-items.js';
 import { serviceDate } from './standard/http.js';
 import { defineTool } from './standard/tools.js';
 import { todaySummary } from './today-summary.js';
@@ -26,6 +27,16 @@ export const tools = [
     run: async ({ date }, { db }: { db: Pick<Pool, 'query'> }) => ({
       result: await todaySummary(db, date ?? serviceDate()),
     }),
+  }),
+  defineTool({
+    name: 'schedule_items',
+    description:
+      'Exam dates and study tasks between two Asia/Seoul dates (YYYY-MM-DD, at most 62 days), in date order, done or not. Titles are certification and task names; no memos.',
+    input: scheduleRange,
+    access: 'read',
+    action: 'read',
+    entity: 'schedule',
+    run: async (range, { db }: { db: Db }) => ({ result: await scheduleItems(db, range) }),
   }),
   defineTool({
     name: 'list_certifications',
