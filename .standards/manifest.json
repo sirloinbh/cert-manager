@@ -1,5 +1,5 @@
 {
-  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
+  "centralSha": "1045131e47cb9f5e20c4115c113d2f18b06fc3ac",
   "profile": "app",
   "project": "cert-manager",
   "files": {
@@ -571,7 +571,7 @@
     },
     "frontend/nginx.conf": {
       "mode": "full",
-      "sha256": "95614e77273bab6902d19d074a071766ad57b04cd878f36279d2fabfd09c6cba",
+      "sha256": "15fd5d642256ae3896358f8b1b9978f304a1d9c13b87e7d653baa5677236d099",
       "source": "templates/app/frontend/nginx.conf.tmpl"
     },
     "frontend/package.json": {
@@ -606,7 +606,7 @@
         "devDependencies.jsdom": "30.1.2",
         "devDependencies.tailwindcss": "4.3.3",
         "devDependencies.typescript": "5.9.3",
-        "devDependencies.vite": "6.4.5",
+        "devDependencies.vite": "6.4.6",
         "devDependencies.vitest": "5.0.3",
         "dependencies.@tanstack/react-query": "5.104.1",
         "devDependencies.@vitest/coverage-v8": "5.0.3"
