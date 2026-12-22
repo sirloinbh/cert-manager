@@ -1,9 +1,5 @@
 {
-<<<<<<< HEAD
-  "centralSha": "20a5d64ba3a6f9292678f58f9651cf3427e2832b",
-=======
   "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
->>>>>>> origin/main
   "profile": "app",
   "project": "cert-manager",
   "files": {
