@@ -7,8 +7,8 @@ type Db = Pick<Pool, 'query'>;
 
 // The `schedule_items` tool (project-standards#1721, docs/ai-tools.md): exam dates and study tasks of a date range for
 // the personal assistant in home. Titles are certification and task names; an attempt's memo is never read.
-export const maxRangeDays = 62;
-export const maxItems = 200;
+const maxRangeDays = 62;
+const maxItems = 200;
 const maxTitle = 60;
 const dayMs = 86_400_000;
 
