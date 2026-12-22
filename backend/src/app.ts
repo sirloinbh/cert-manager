@@ -12,6 +12,7 @@ import { registerSearchRoutes } from './routes/search.js';
 import { registerStudyPlanRoutes } from './routes/study-plans.js';
 import { registerUserActionRoutes } from './routes/user-actions.js';
 import { setInt8Parser } from './standard/db.js';
+import { appCommit } from './standard/health.js';
 import { errorHandler, notFound, requestLog, serviceDate } from './standard/http.js';
 import { idempotent } from './standard/idempotency.js';
 import { registerLevelRoutes } from './standard/level.js';
@@ -61,7 +62,7 @@ export function createApp(
   // #139: health is registered before the guard, so it is public by route order, not by the guard's skip list.
   app.get('/api/health', async (_req, res) => {
     await pool.query('SELECT 1');
-    res.json({ ok: true, service: 'cert-manager', today: today() });
+    res.json({ ok: true, service: 'cert-manager', today: today(), commit: appCommit() });
   });
   // #116: the shared sign-in guards every /api route except /api/health, before any route registers.
   if (options.auth) {

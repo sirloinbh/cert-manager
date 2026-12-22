@@ -1,5 +1,9 @@
 {
+<<<<<<< HEAD
   "centralSha": "20a5d64ba3a6f9292678f58f9651cf3427e2832b",
+=======
+  "centralSha": "1d4123920ee22d92d73229232e0b80a421329e53",
+>>>>>>> origin/main
   "profile": "app",
   "project": "cert-manager",
   "files": {
@@ -446,12 +450,12 @@
     },
     "deploy/autodeploy.sh": {
       "mode": "full",
-      "sha256": "13dec7753031eb67c60e6ed22b98a523d24a76255244ba94fce1ba4d1d802c44",
+      "sha256": "653b9fef114012305f72dcf1a4fa66cda787a551505e38f507e1394214d32d3b",
       "source": "templates/deploy/deploy/autodeploy.sh.tmpl"
     },
     "deploy/autodeploy.timer": {
       "mode": "full",
-      "sha256": "8d64e2e97649c9b7e188b2ba67d84cf004a39677a0d87e115c580636a639bece",
+      "sha256": "a0e9e92b853aa23bc704243f2f65971ca384e864d14d082670dd8f22cc85941b",
       "source": "templates/deploy/deploy/autodeploy.timer.tmpl"
     },
     "deploy/backup.service": {
@@ -2430,7 +2434,7 @@
     },
     "knip.json": {
       "mode": "full",
-      "sha256": "a363c79cb7d4d42dd8ebd3a7ce706bc30de78fcf5f51f5dcc4c1bfc2cc32f206",
+      "sha256": "6a050e220ee9308c3747365e89c3c580eab2333e7c093da6427a0c0388388ba9",
       "source": "templates/app/knip.json"
     },
     "LICENSE": {
