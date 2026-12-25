@@ -20,3 +20,19 @@ test('an idle button shows no spinner', () => {
   expect(screen.getByRole('button', { name: 'Save' })).toBeEnabled();
   expect(screen.queryByRole('status')).toBeNull();
 });
+
+test('the spinner appears on a page the browser has translated', () => {
+  vi.useFakeTimers();
+  render(<SaveButton pending>Save</SaveButton>);
+  const button = screen.getByRole('button', { name: 'Save' });
+  // Chrome's page translation swaps each text node for a <font> element that holds the translation.
+  const label = document.createTreeWalker(button, NodeFilter.SHOW_TEXT).nextNode() as Text;
+  const font = document.createElement('font');
+  font.textContent = 'Translated';
+  label.replaceWith(font);
+  act(() => {
+    vi.advanceTimersByTime(300);
+  });
+  expect(screen.getByRole('status', { name: 'Saving' })).toBeInTheDocument();
+  expect(button).toHaveTextContent('Translated');
+});
