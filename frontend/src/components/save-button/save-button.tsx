@@ -45,7 +45,8 @@ export function SaveButton({
         }}
       >
         {spinner ? <Spinner size="sm" label="Saving" /> : null}
-        {children}
+        {/* The label needs its own element: page translation replaces bare text, and React then cannot insert the spinner before it (#383). */}
+        <span>{children}</span>
       </Button>
       {online ? null : (
         <span id={reasonId} className="text-caption text-muted-foreground">
