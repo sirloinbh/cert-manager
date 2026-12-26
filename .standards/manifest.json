@@ -1,5 +1,5 @@
 {
-  "centralSha": "4a522a7cbe7bcc77362a29c43e8fbacb9c188af3",
+  "centralSha": "9d93baf2219f2568ce36f11dc2897a65378524e4",
   "profile": "app",
   "project": "cert-manager",
   "files": {
@@ -471,7 +471,7 @@
     },
     "deploy/backup.sh": {
       "mode": "full",
-      "sha256": "fb5d227591d01d44c8ca25a4e1d77229c185eda1119eb137ba4bbc83ef2f142d",
+      "sha256": "337ccc5b1720c2ea2f633419f6214f9b22a71c86de4c143d91971c5d9a8b4d83",
       "source": "templates/deploy/deploy/backup.sh.tmpl"
     },
     "deploy/backup.timer": {
