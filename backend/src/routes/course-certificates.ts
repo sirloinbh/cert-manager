@@ -14,6 +14,7 @@ import {
   setFile,
   updateCourseCertificate,
 } from '../data/course-certificates.js';
+import { checkUpload } from '../standard/files.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
 import { body, calendarDate, shortText } from '../validation.js';
@@ -54,14 +55,24 @@ export const courseCertificateInput = z.object(
   { error: 'Request body must be a JSON object' },
 );
 
-// #238 The files a certificate can carry, with the first bytes each type starts with.
+// #238 The files a certificate can carry.
 export const maxFileBytes = 5 * 1024 * 1024;
-export const fileSignatures: Record<string, number[]> = {
-  'image/png': [0x89, 0x50, 0x4e, 0x47],
-  'image/jpeg': [0xff, 0xd8, 0xff],
-  'application/pdf': [0x25, 0x50, 0x44, 0x46, 0x2d],
-};
-const fileTypes = Object.keys(fileSignatures);
+const fileKinds = {
+  'image/png': 'png',
+  'image/jpeg': 'jpeg',
+  'application/pdf': 'pdf',
+} as const;
+const fileTypes = Object.keys(fileKinds) as (keyof typeof fileKinds)[];
+
+/** Whether the bytes are a file of the named type (shared helper, #379): the bytes decide, not the name. */
+export function isFileOfType(bytes: Buffer, type: string) {
+  const kind = fileTypes.includes(type as keyof typeof fileKinds)
+    ? fileKinds[type as keyof typeof fileKinds]
+    : undefined;
+  return kind !== undefined && checkUpload(bytes, { maxBytes: maxFileBytes, allow: [kind] }).ok;
+}
+
+export const isFileType = (type: string) => Object.hasOwn(fileKinds, type);
 const noStorage = 'File storage is not set up';
 
 const notFound = 'Course certificate not found';
@@ -112,7 +123,7 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
       const bytes: unknown = req.body;
       if (!Buffer.isBuffer(bytes) || bytes.length === 0)
         throw new HttpError(400, 'The file is empty');
-      if (!fileSignatures[type]?.every((byte, index) => bytes[index] === byte))
+      if (!isFileOfType(bytes, type))
         throw new HttpError(400, 'The file content does not match its type');
       const current = await findFileKey(pool, id);
       if (!current) throw new HttpError(404, notFound);

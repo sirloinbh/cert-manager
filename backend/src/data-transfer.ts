@@ -1,5 +1,6 @@
 import type { PoolClient } from 'pg';
 
+import { csvCell } from './standard/files.js';
 import { exportLevel, type LevelBackup } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
 import { currentIsOwner } from './user-scope.js';
@@ -222,17 +223,9 @@ async function attachFiles(
 
 const bom = String.fromCodePoint(0xfeff);
 
-function cell(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  let text = value instanceof Date ? value.toISOString() : String(value);
-  // A spreadsheet runs text that starts with these characters as a formula; a leading quote keeps it text.
-  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
-  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
-}
-
 /** One table as CSV: a header row, then one row per record. Starts with a BOM so Excel reads UTF-8 (Korean). */
 export function toCsv(table: Table, rows: Record<string, unknown>[]): string {
   const lines = [table.columns.join(',')];
-  for (const row of rows) lines.push(table.columns.map((column) => cell(row[column])).join(','));
+  for (const row of rows) lines.push(table.columns.map((column) => csvCell(row[column])).join(','));
   return `${bom}${lines.join('\r\n')}\r\n`;
 }

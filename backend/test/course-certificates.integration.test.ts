@@ -128,7 +128,7 @@ test(
     const id = ((await created.json()) as { courseCertificate: { id: number } }).courseCertificate
       .id;
 
-    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2]);
+    const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2]);
     const put = (bytes: Uint8Array, type: string) =>
       fetch(`${base}/${id}/file`, {
         method: 'PUT',
@@ -186,7 +186,7 @@ test('a backup carries a certificate file and a restore returns it', { skip: !ur
     body: JSON.stringify({ title: `${mark} one`, completedOn: '2027-03-01' }),
   });
   const id = ((await created.json()) as { courseCertificate: { id: number } }).courseCertificate.id;
-  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7, 8, 9]);
+  const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 8, 9]);
   const upload = await fetch(`${api}/course-certificates/${id}/file`, {
     method: 'PUT',
     headers: { 'content-type': 'image/png' },

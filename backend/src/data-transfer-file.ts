@@ -4,7 +4,8 @@ import { readableVersions } from './data-transfer.js';
 import { certificationInput } from './routes/certifications.js';
 import {
   courseCertificateInput,
-  fileSignatures,
+  isFileOfType,
+  isFileType,
   maxFileBytes,
 } from './routes/course-certificates.js';
 import { attemptInput } from './routes/exam-attempts.js';
@@ -50,13 +51,13 @@ const courseCertificate = courseCertificateInput
   .superRefine((item, ctx) => {
     if (item.file === null) return;
     const bytes = Buffer.from(item.file, 'base64');
-    const signature = item.fileType ? fileSignatures[item.fileType] : undefined;
     const problem = (path: string, message: string) =>
       ctx.addIssue({ code: 'custom', path: [path], message });
-    if (!signature) problem('fileType', 'The file must be a PNG, JPEG or PDF');
+    const fileType = item.fileType ?? '';
+    if (!isFileType(fileType)) problem('fileType', 'The file must be a PNG, JPEG or PDF');
     else if (bytes.length === 0) problem('file', 'The file is empty');
     else if (bytes.length > maxFileBytes) problem('file', 'The file is larger than 5 MB');
-    else if (!signature.every((byte, index) => bytes[index] === byte))
+    else if (!isFileOfType(bytes, fileType))
       problem('file', 'The file content does not match its type');
   });
 
