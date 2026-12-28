@@ -131,7 +131,7 @@ test('an unknown table answers 404 with an English message', async () => {
 });
 
 // #283 The uploaded course certificate files travel in the JSON export.
-const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3]);
+const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const certificate = (id: number, fileKey: string | null) => ({
   id,
   title: `Course ${id}`,
