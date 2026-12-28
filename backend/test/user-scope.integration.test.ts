@@ -122,6 +122,9 @@ test(
           1,
         );
 
+        for (const path of ['/api/LEVEL', '/api/Level/setup']) {
+          assert.equal((await call(path, { headers: as('user-b') })).status, 403, path);
+        }
         const level = await call('/api/level', { headers: as('user-b') });
         assert.equal(level.status, 403, 'the single-owner Level module is closed to other users');
       },

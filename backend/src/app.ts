@@ -106,7 +106,7 @@ export function createApp(
   registerToolRoutes(app, {
     app: 'cert-manager',
     // With the sign-in on, a tool call runs as the user its signed token names (#276).
-    tools: options.auth ? toolsAsCaller(tools) : tools,
+    tools: options.auth ? toolsAsCaller(tools, options.access) : tools,
     pool,
     publicKey: options.toolsPublicKey,
     requireBinding: true,
