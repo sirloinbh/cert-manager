@@ -144,7 +144,7 @@ export function DataImport() {
           title="Import this file?"
           description={
             <span className="wrap-anywhere">
-              {`'${chosen?.name ?? ''}' has ${chosen?.rows ?? 0} ${chosen?.rows === 1 ? 'row' : 'rows'}. Rows that are not in the app yet are added; rows that already exist are skipped. Nothing is changed or deleted.${chosen?.files ? ` ${chosen.files} uploaded ${chosen.files === 1 ? 'file is' : 'files are'} restored with the course certificates that are added.` : ''}`}
+              {`'${chosen?.name ?? ''}' has ${chosen?.rows ?? 0} ${chosen?.rows === 1 ? 'row' : 'rows'}. Rows that are not in the app yet are added; rows that already exist are skipped. Nothing is changed or deleted.${chosen?.files ? ` It has ${chosen.files} uploaded ${chosen.files === 1 ? 'file' : 'files'}, restored where a course certificate has none.` : ''}`}
             </span>
           }
           confirmLabel="Import"

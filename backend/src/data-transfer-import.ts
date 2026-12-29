@@ -6,7 +6,7 @@ import { onlyRow } from './data/rows.js';
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
-import { logStorageError } from './storage-log.js';
+import { logLeftover, logStorageError } from './storage-log.js';
 import { currentIsOwner, currentUserId } from './user-scope.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
@@ -22,7 +22,7 @@ import { currentIsOwner, currentUserId } from './user-scope.js';
 //   studyStages     certification + title
 //   studyTasks      stage + title
 //   userActions     title + reminder start date
-//   courseCertificates  title + provider + completion date (its file is restored only with a newly added row, #283)
+//   courseCertificates  title + provider + completion date (its file is restored when the row has none, #283, #394)
 //   level               the whole section, only while the Level menu is empty (one goal per app)
 
 type TableResult = { added: number; skipped: number };
@@ -44,6 +44,11 @@ const inserted = async (client: PoolClient, text: string, values: unknown[]) => 
   if (id === undefined) throw new Error('The insert returned no row');
   return id;
 };
+
+const lacksFile = async (client: PoolClient, id: number) =>
+  (await one(client, 'SELECT id FROM course_certificates WHERE id = $1 AND file_key IS NULL', [
+    id,
+  ])) !== undefined;
 
 type Keyed = { id: number; createdAt: string };
 
@@ -304,8 +309,9 @@ export async function mergeImport(
   );
   for (const item of tables.courseCertificates) {
     const existing = knownCertificates.get(item.id);
-    if (existing === undefined) {
-      const id = await one(
+    let id = existing;
+    if (id === undefined) {
+      id = await inserted(
         client,
         `INSERT INTO course_certificates
            (title, provider, course_url, credential_url, completed_on, hours, memo, created_at, updated_at)
@@ -322,23 +328,31 @@ export async function mergeImport(
           item.updatedAt,
         ],
       );
-      if (item.file !== null && item.fileType !== null) {
-        const failed = (reason: string) => result.files.failed.push({ title: item.title, reason });
-        if (!storage) failed('File storage is not set up');
-        else {
-          const key = `course-certificates/${id}/${randomUUID()}`;
-          try {
-            await storage.put(key, Buffer.from(item.file, 'base64'), item.fileType);
-            written.push(key);
-            await client.query(
-              `UPDATE course_certificates SET file_key = $2, file_type = $3 WHERE id = $1`,
-              [id, key, item.fileType],
-            );
-            result.files.restored += 1;
-          } catch (error) {
-            logStorageError('storage_write_failed', key, error);
-            failed('The file could not be saved to storage');
-          }
+    }
+    // A skipped row gets its file too when it has none: an earlier import may have failed to store it (#394).
+    if (
+      item.file !== null &&
+      item.fileType !== null &&
+      (existing === undefined || (await lacksFile(client, existing)))
+    ) {
+      const failed = (reason: string) => result.files.failed.push({ title: item.title, reason });
+      if (!storage) failed('File storage is not set up');
+      else {
+        const key = `course-certificates/${id}/${randomUUID()}`;
+        try {
+          await storage.put(key, Buffer.from(item.file, 'base64'), item.fileType);
+          written.push(key);
+          // Asked again in the write itself: a file uploaded, or a row deleted, in the meantime stays that way.
+          const { rowCount } = await client.query(
+            `UPDATE course_certificates SET file_key = $2, file_type = $3
+             WHERE id = $1 AND file_key IS NULL`,
+            [id, key, item.fileType],
+          );
+          if (rowCount === 0) await storage.delete(key).catch(logLeftover(key));
+          else result.files.restored += 1;
+        } catch (error) {
+          logStorageError('storage_write_failed', key, error);
+          failed('The file could not be saved to storage');
         }
       }
     }

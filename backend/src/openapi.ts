@@ -276,7 +276,7 @@ const routes: Record<string, Operation> = {
   },
   'POST /api/data-transfer/import': {
     summary:
-      'Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a bad file changes nothing. The optional `level` section is restored only into an empty Level menu; otherwise the existing plan is kept (result.level.restored is false)',
+      'Merge an export file into the database, keeping what exists: rows whose natural key is already stored are skipped and never overwritten, the rest are added in one transaction; a stored course certificate without a file gets the one in the backup; a bad file changes nothing. The optional `level` section is restored only into an empty Level menu; otherwise the existing plan is kept (result.level.restored is false)',
     body: ['DataExport', importFile],
     status: [200, 400],
   },
