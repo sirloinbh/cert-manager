@@ -15,7 +15,6 @@ import {
 import type { CertificationPaths } from './certification-data';
 import { BottomTabBar } from './components/bottom-tab-bar/bottom-tab-bar';
 import { AppShell, type NavItem } from './components/layout/app-shell';
-import { OfflineBanner } from './components/offline-banner/offline-banner';
 import { EmptyState } from './components/ui/empty-state';
 import { SegmentedControl } from './components/ui/segmented-control';
 import { Skeleton } from './components/ui/skeleton';
@@ -232,7 +231,6 @@ function AppRoutes() {
             }
           >
             <RouteChange titles={pageTitles} appName={appName} />
-            <OfflineBanner />
             <Suspense
               fallback={
                 <div role="status" aria-label="Loading the page">

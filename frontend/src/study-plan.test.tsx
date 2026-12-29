@@ -509,6 +509,8 @@ test('a task picked up by its grip and moved with the keys sends the stage order
   grip.focus();
   fireEvent.keyDown(grip, { key: ' ' });
   fireEvent.keyDown(grip, { key: 'ArrowDown' });
+  // Space again puts it down.
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder 단어 외우기' }), { key: ' ' });
   await waitFor(() =>
     expect(api.sent.find((item) => item.path.endsWith('/tasks/order'))).toMatchObject({
       method: 'PUT',
