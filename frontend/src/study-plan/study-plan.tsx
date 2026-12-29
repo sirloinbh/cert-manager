@@ -178,9 +178,9 @@ export function StudyPlan({
   };
 
   // #289 A deleted task is hidden at once and really deleted when its Undo toast goes away. `pending` keeps the deletes
-  // still waiting, so leaving the page does not lose them.
+  // still waiting with their toasts, so leaving the page does not lose them or keep an Undo that no longer works (#398).
   const [hidden, setHidden] = useState<Set<number>>(new Set());
-  const pending = useRef(new Map<number, () => void>());
+  const pending = useRef(new Map<number, { commit: () => void; toastId: string | number }>());
   const unhide = (id: number) => {
     pending.current.delete(id);
     setHidden((current) => new Set([...current].filter((value) => value !== id)));
@@ -198,19 +198,22 @@ export function StudyPlan({
           toast.error(errorText(error, 'Could not delete'));
         });
     };
-    pending.current.set(task.id, commit);
     setHidden((current) => new Set(current).add(task.id));
     focus.afterRemoval();
-    toastWithUndo({
+    const toastId = toastWithUndo({
       message: `Deleted '${task.title}'`,
       onUndo: () => unhide(task.id),
       onExpire: commit,
     });
+    pending.current.set(task.id, { commit, toastId });
   };
   useEffect(() => {
     const waiting = pending.current;
     return () => {
-      for (const commit of [...waiting.values()]) commit();
+      for (const { commit, toastId } of [...waiting.values()]) {
+        commit();
+        toast.dismiss(toastId);
+      }
     };
   }, []);
   const moveTasks = (stage: StudyStage, next: StudyTask[]) => {

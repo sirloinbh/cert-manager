@@ -73,6 +73,8 @@ function fakeApi(
   const goal = options.goal ?? toeic;
   let stages = options.stages ?? [];
   let nextId = 100;
+  // Tasks completed here leave the Today list, as on the server.
+  const completed = new Set<number>();
   let planned = 0;
   const updateTasks = (change: (item: StudyTask) => StudyTask | null) => {
     stages = stages.map((row) => ({
@@ -119,7 +121,16 @@ function fakeApi(
     ['GET', '/api/grade-scales', () => reply(200, { scales: [] })],
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
-    ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: options.todayTasks ?? [] })],
+    [
+      'GET',
+      '/api/study-tasks/today',
+      () =>
+        reply(200, {
+          today,
+          tasks: (options.todayTasks ?? []).filter((item) => !completed.has(item.id)),
+        }),
+    ],
+    ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [goal] })],
     ['GET', '/api/certifications/1', () => reply(200, { today, certification: goal })],
     ['GET', '/api/certifications/1/attempts', () => reply(200, { today, attempts: [] })],
@@ -194,6 +205,8 @@ function fakeApi(
         const taskId = idIn(path, completionPath);
         await options.completionHold;
         if (options.completionFails) return reply(500, { error: 'Could not save the completion' });
+        if (body?.['completed']) completed.add(taskId);
+        else completed.delete(taskId);
         let saved: StudyTask | undefined;
         updateTasks((item) => {
           if (item.id !== taskId) return item;
@@ -462,6 +475,23 @@ test('a deleted task leaves at once and is deleted for good when the page is lef
   );
 });
 
+test('leaving the goal page sends the delete and takes its Undo away (#398)', async () => {
+  const api = await openDetail({ stages: [week()] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 기출 풀기' }));
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  // The toaster is mounted above the routes, so it stays while the page changes.
+  fireEvent.click(screen.getByRole('link', { name: 'Certification list' }));
+  await waitFor(() =>
+    expect(api.sent.find((item) => item.method === 'DELETE')?.path).toBe('/api/study-tasks/12'),
+  );
+  // Well under the 6 seconds after which the toast goes away by itself.
+  await waitFor(
+    () => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument(),
+    { timeout: 2000 },
+  );
+  expect(api.sent.filter((item) => item.method === 'DELETE')).toHaveLength(1);
+});
+
 test('Undo brings a deleted task back in its place and sends no delete (#289)', async () => {
   const api = await openDetail({ stages: [week()] });
   fireEvent.click(await screen.findByRole('button', { name: 'Delete 단어 외우기' }));
@@ -545,6 +575,58 @@ test('the dashboard card lists overdue and due tasks with their goal', async () 
   expect(within(must(items[1])).getByText('Due today')).not.toHaveClass('text-destructive');
   expect(within(must(items[0])).getByText('토익')).toBeInTheDocument();
   expect(within(must(items[0])).getByRole('link')).toHaveAttribute('href', '/certifications/1');
+});
+
+const dueToday = (): TodayTask[] => [
+  {
+    ...task({ id: 1, title: '단어 외우기', dueDate: '2026-10-27', daysUntilDue: -3 }),
+    certificationId: 1,
+    certificationName: '토익',
+  },
+  {
+    ...task({ id: 2, title: '기출 풀기', dueDate: '2026-10-30', daysUntilDue: 0 }),
+    certificationId: 1,
+    certificationName: '토익',
+  },
+];
+const todayTitles = () =>
+  screen.queryAllByRole('checkbox', { name: /^Complete / }).map((box) => box.ariaLabel);
+
+test('a task is completed on Today without opening its goal, and Undo brings it back (#408)', async () => {
+  const api = fakeApi({ todayTasks: dueToday() });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Complete 단어 외우기' }));
+  expect(await screen.findByText("Completed '단어 외우기'")).toBeInTheDocument();
+  expect(todayTitles()).toEqual(['Complete 기출 풀기']);
+  // The checked row is gone, so the focus goes to the list's heading.
+  expect(screen.getByRole('heading', { level: 2, name: 'Today’s tasks' })).toHaveFocus();
+  // The title is still the way to the goal.
+  expect(screen.getByRole('link', { name: '기출 풀기' })).toHaveAttribute(
+    'href',
+    '/certifications/1',
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await waitFor(() =>
+    expect(todayTitles()).toEqual(['Complete 단어 외우기', 'Complete 기출 풀기']),
+  );
+  await waitFor(() =>
+    expect(
+      api.sent.filter((item) => item.method === 'PATCH').map(({ path, body }) => ({ path, body })),
+    ).toEqual([
+      { path: '/api/study-tasks/1/completion', body: { completed: true } },
+      { path: '/api/study-tasks/1/completion', body: { completed: false } },
+    ]),
+  );
+});
+
+test('a task that could not be completed comes back on Today with the reason (#408)', async () => {
+  fakeApi({ todayTasks: dueToday(), completionFails: true });
+  render(<App />);
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Complete 단어 외우기' }));
+  expect(await screen.findByText('Could not save the completion')).toBeInTheDocument();
+  expect(todayTitles()).toEqual(['Complete 단어 외우기', 'Complete 기출 풀기']);
+  expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
 });
 
 test('the dashboard card says so when nothing is due', async () => {

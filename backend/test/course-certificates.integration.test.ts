@@ -135,7 +135,11 @@ test(
         headers: { 'content-type': type },
         body: new Uint8Array(bytes),
       });
-    assert.equal((await put(png, 'image/png')).status, 200);
+    const versionOf = async (response: Response) =>
+      ((await response.json()) as { courseCertificate: { fileVersion: string | null } })
+        .courseCertificate.fileVersion;
+    const firstVersion = await versionOf(await put(png, 'image/png'));
+    assert.match(firstVersion ?? '', /^[0-9a-f]{16}$/);
     assert.equal(
       (await put(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d]), 'application/pdf')).status,
       200,
@@ -143,16 +147,17 @@ test(
     assert.equal(storage.keys().length, 1);
 
     const listed = (await (await fetch(base)).json()) as {
-      courseCertificates: { id: number; fileType: string | null }[];
+      courseCertificates: { id: number; fileType: string | null; fileVersion: string | null }[];
     };
-    assert.equal(
-      listed.courseCertificates.find((item) => item.id === id)?.fileType,
-      'application/pdf',
-    );
+    const mine = listed.courseCertificates.find((item) => item.id === id);
+    assert.equal(mine?.fileType, 'application/pdf');
+    assert.notEqual(mine?.fileVersion, firstVersion, 'a replaced file has a new version (#400)');
     const download = await fetch(`${base}/${id}/file`);
+    assert.equal(download.headers.get('etag'), `"${mine?.fileVersion}"`);
     assert.equal(download.headers.get('content-type'), 'application/pdf');
 
-    assert.equal((await fetch(`${base}/${id}/file`, { method: 'DELETE' })).status, 200);
+    const removed = await fetch(`${base}/${id}/file`, { method: 'DELETE' });
+    assert.equal(await versionOf(removed), null);
     assert.equal(storage.keys().length, 0);
     assert.equal((await fetch(`${base}/${id}/file`)).status, 404);
 

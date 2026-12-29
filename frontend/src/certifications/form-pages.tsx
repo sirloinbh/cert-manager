@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import {
@@ -7,10 +8,14 @@ import {
 } from '../certification-data';
 import { ErrorState } from '../components/error-state/error-state';
 import { NotFoundPage } from '../components/not-found/not-found-page';
+import { ConfirmDialog } from '../components/ui/confirm-dialog';
 import { PageHeader } from '../components/ui/page-header';
 import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
+import { examAttemptApi, type ExpiryChange, expiryChanges } from '../exam-attempt-data';
 import { useCreateKey } from '../lib/create-key';
+import { formatDate, plural } from '../lib/format';
+import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useData, useWrite } from '../use-data';
 import { FormFields } from './form';
@@ -54,10 +59,48 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
       invalidate: [queryKeys.goals, queryKeys.tasks],
     },
   );
-  const update = async (input: CertificationInput) => {
+  // #407 A new validity rewrites the expiry dates of the attempts, so it is saved only after they were shown.
+  const [question, setQuestion] = useState<{
+    input: CertificationInput;
+    changes: ExpiryChange[];
+  }>();
+  const [asking, setAsking] = useState(false);
+  const returnFocus = useRef<HTMLElement>(null);
+  const save = async (input: CertificationInput, changed: number) => {
     const { certification } = await updateGoal.mutateAsync(input);
-    toast.success('Saved');
+    toast.success(
+      changed > 0 ? `Saved. Changed the expiry date of ${plural(changed, 'attempt')}` : 'Saved',
+    );
     void navigate(paths.detail(certification.id));
+  };
+  const update = async (input: CertificationInput) => {
+    const saved = loaded.state === 'ok' ? loaded.data.certification : input;
+    if (
+      input.validityKind !== saved.validityKind ||
+      input.validityMonths !== saved.validityMonths
+    ) {
+      returnFocus.current = document.activeElement as HTMLElement | null;
+      // Read now, not from the cache: the dates shown must be the ones that are replaced.
+      const { attempts } = await examAttemptApi.list(Number(id));
+      const changes = expiryChanges(attempts, input);
+      if (changes.length > 0) {
+        setQuestion({ input, changes });
+        setAsking(true);
+        return false;
+      }
+    }
+    await save(input, 0);
+    return true;
+  };
+  const confirm = async () => {
+    if (!question) return;
+    try {
+      await save(question.input, question.changes.length);
+    } catch (error) {
+      // The open dialog covers the form, so the reason goes in a toast above it.
+      toast.error(errorText(error, 'Could not save'));
+      throw error;
+    }
   };
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
@@ -91,6 +134,24 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
           onSubmit={update}
         />
       ) : null}
+      <ConfirmDialog
+        open={asking}
+        onOpenChange={setAsking}
+        returnFocusRef={returnFocus}
+        title="Change the expiry dates?"
+        description={
+          <>
+            Saving this validity replaces these dates, including any you typed yourself.
+            {question?.changes.map(({ id: attemptId, examDate, from, to }) => (
+              <span key={attemptId} className="mt-2 block">
+                {`Exam on ${formatDate(examDate)}: ${from ? formatDate(from) : 'no date'} → ${to ? formatDate(to) : 'no date'}`}
+              </span>
+            ))}
+          </>
+        }
+        confirmLabel="Save and change dates"
+        onConfirm={confirm}
+      />
     </section>
   );
 }

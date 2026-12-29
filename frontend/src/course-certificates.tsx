@@ -27,7 +27,7 @@ import {
   type CourseCertificateInput,
   fileProblem,
   fileTypes,
-  fileUrl,
+  fileViewUrl,
   hoursText,
   newestFirst,
 } from './course-certificate-data';
@@ -375,10 +375,10 @@ export function CourseCertificates() {
               </div>
               {item.fileType?.startsWith('image/') ? (
                 <img
-                  src={fileUrl(item.id)}
+                  src={fileViewUrl(item)}
                   alt={`Certificate of ${item.title}`}
                   loading="lazy"
-                  className="max-h-48 w-full rounded-md border bg-muted object-contain"
+                  className="h-48 w-full rounded-md border bg-muted object-contain"
                 />
               ) : null}
               <p className="text-body-sm break-keep text-muted-foreground">
@@ -405,7 +405,7 @@ export function CourseCertificates() {
                 ) : null}
                 {item.fileType === 'application/pdf' ? (
                   <a
-                    href={fileUrl(item.id)}
+                    href={fileViewUrl(item)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline"

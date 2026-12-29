@@ -74,6 +74,7 @@ export function isFileOfType(bytes: Buffer, type: string) {
 
 export const isFileType = (type: string) => Object.hasOwn(fileKinds, type);
 const noStorage = 'File storage is not set up';
+const noFile = 'This course certificate has no file';
 
 const notFound = 'Course certificate not found';
 
@@ -146,16 +147,27 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
     if (!storage) throw new HttpError(503, noStorage);
     const found = await findFileKey(pool, id);
     if (!found) throw new HttpError(404, notFound);
-    const object = found.fileKey ? await storage.get(found.fileKey) : null;
-    if (!object) throw new HttpError(404, 'This course certificate has no file');
+    // The browser asks every time and sends the version it has; an unchanged file is not read from storage (#400).
+    res.set('Cache-Control', 'private, max-age=0, must-revalidate');
+    if (!found.fileKey) throw new HttpError(404, noFile);
+    const version = `"${found.fileVersion}"`;
+    res.set('ETag', version);
+    if (req.fresh) {
+      res.status(304).end();
+      return;
+    }
+    // Only the file itself carries the version: an error with it would be kept and shown again.
+    res.removeHeader('ETag');
+    const object = await storage.get(found.fileKey);
+    if (!object) throw new HttpError(404, noFile);
     // The stored type, never one the browser guesses; the file is private to the signed-in owner.
     res
       .status(200)
       .set({
+        ETag: version,
         'Content-Type': object.contentType,
         'Content-Length': String(object.bytes.length),
         'X-Content-Type-Options': 'nosniff',
-        'Cache-Control': 'private, max-age=0, must-revalidate',
         'Content-Security-Policy':
           "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
       })

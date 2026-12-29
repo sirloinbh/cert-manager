@@ -6,6 +6,7 @@ import {
   currentAttempt,
   type ExamAttempt,
   expiringSoon,
+  expiryChanges,
   expiryState,
   type LatestAttempt,
   reachedGoal,
@@ -124,4 +125,27 @@ test.each([
   ['275760-01-01', 24],
 ])('%s plus %i months has no date the API accepts', (date, months) => {
   expect(addMonths(date, months)).toBe('');
+});
+
+test('a new validity changes the dates of passed and scored attempts only (#407)', () => {
+  const attempts = [
+    attempt({ id: 1, outcome: 'passed', examDate: '2024-02-29', expiresOn: '2027-01-01' }),
+    attempt({ id: 2, outcome: 'scored', examDate: '2025-05-10', expiresOn: '2027-05-10' }),
+    attempt({ id: 3, outcome: 'failed', examDate: '2025-06-10' }),
+    attempt({ id: 4, outcome: 'waiting', examDate: '2025-07-10' }),
+    attempt({ id: 5, outcome: 'passed', examDate: '2023-01-10' }),
+  ];
+  expect(expiryChanges(attempts, { validityKind: 'months', validityMonths: 24 })).toEqual([
+    { id: 1, examDate: '2024-02-29', from: '2027-01-01', to: '2026-02-28' },
+    { id: 5, examDate: '2023-01-10', from: null, to: '2025-01-10' },
+  ]);
+  expect(
+    expiryChanges(attempts, { validityKind: 'unknown', validityMonths: null }).map((c) => [
+      c.id,
+      c.to,
+    ]),
+  ).toEqual([
+    [1, null],
+    [2, null],
+  ]);
 });

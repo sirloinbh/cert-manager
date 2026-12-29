@@ -26,10 +26,14 @@ export type CourseCertificateRow = {
   memo: string;
   /** The type of the uploaded file; null when there is none. */
   fileType: string | null;
+  /** Changes with every upload (#400); null when there is no file. */
+  fileVersion: string | null;
 };
 
+// A hash, because the storage key itself never leaves the server.
+const fileVersion = 'left(md5(file_key), 16) AS "fileVersion"';
 const columns = `id, title, provider, course_url AS "courseUrl", credential_url AS "credentialUrl",
-  completed_on AS "completedOn", hours, memo, file_type AS "fileType"`;
+  completed_on AS "completedOn", hours, memo, file_type AS "fileType", ${fileVersion}`;
 
 const values = (input: CourseCertificateInput) => [
   input.title,
@@ -89,10 +93,10 @@ export async function deleteCourseCertificate(db: Db, id: number) {
   return rows[0];
 }
 
-/** The key of the stored file (null: no file); undefined when there is no record. */
+/** The key and version of the stored file (null: no file); undefined when there is no record. */
 export async function findFileKey(db: Db, id: number) {
-  const { rows } = await db.query<{ fileKey: string | null }>(
-    'SELECT file_key AS "fileKey" FROM course_certificates WHERE id = $1',
+  const { rows } = await db.query<{ fileKey: string | null; fileVersion: string | null }>(
+    `SELECT file_key AS "fileKey", ${fileVersion} FROM course_certificates WHERE id = $1`,
     [id],
   );
   return rows[0];
