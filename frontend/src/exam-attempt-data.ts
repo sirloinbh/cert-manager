@@ -106,6 +106,28 @@ export function addMonths(date: string, months: number) {
   return target.toISOString().slice(0, 10);
 }
 
+export type ExpiryChange = { id: number; examDate: string; from: string | null; to: string | null };
+
+/**
+ * The expiry dates that saving this validity rewrites (#407). The server gives every passed or scored attempt its exam
+ * date plus the months, or no date for the other kinds, also over a date typed by hand (#140).
+ */
+export function expiryChanges(
+  attempts: ExamAttempt[],
+  validity: { validityKind: ValidityKind; validityMonths: number | string | null },
+): ExpiryChange[] {
+  const months = Number(validity.validityMonths);
+  return attempts
+    .filter((attempt) => hasExpiry(attempt.outcome))
+    .map(({ id, examDate, expiresOn }) => ({
+      id,
+      examDate,
+      from: expiresOn,
+      to: validity.validityKind === 'months' ? addMonths(examDate, months) || null : null,
+    }))
+    .filter((change) => change.from !== change.to);
+}
+
 /** The attempt whose expiry counts: the newest passed or scored one. The list comes newest first. */
 export const currentAttempt = (attempts: ExamAttempt[]) =>
   attempts.find((attempt) => hasExpiry(attempt.outcome));

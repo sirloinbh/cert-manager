@@ -40,10 +40,13 @@ import {
   Week,
   Weeks,
 } from './pages';
+import { RouteChange } from './route-change';
 import { searchContent } from './search-content';
 import { AccountActions, SignInGate } from './sign-in';
 import { TodayTasks } from './study-plan/today-tasks';
 import { UserActionAlerts } from './user-actions';
+
+const appName = 'Cert Manager';
 
 // Every page URL lives here (central docs/directory-rules.md, docs/design/scope-and-data-model.md section 3).
 const pages = {
@@ -85,6 +88,14 @@ const nav: NavItem[] = [
   ...primaryNav.slice(2),
   ...moreNav.slice(1),
 ];
+
+// The browser tab's name per page (#403). The first match counts, so 'new' comes before ':id'.
+const pageTitles = [
+  ...nav.map(({ to, label }) => [to, label] as const),
+  [pages.newCertification, 'Add goal'],
+  [pages.editCertification, 'Edit goal'],
+  [pages.certification, 'Certification goal'],
+] as const;
 
 const dashboardViews = [
   { value: 'summary', label: 'Summary' },
@@ -206,7 +217,7 @@ function AppRoutes() {
       <SignInGate>
         <FirstRunGuide>
           <AppShell
-            appName="Cert Manager"
+            appName={appName}
             navigation="bottom-tabs"
             nav={nav}
             searchContent={searchContent}
@@ -217,6 +228,7 @@ function AppRoutes() {
               </>
             }
           >
+            <RouteChange titles={pageTitles} appName={appName} />
             <OfflineBanner />
             <Suspense
               fallback={

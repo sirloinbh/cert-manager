@@ -37,7 +37,7 @@ This skill applies to change work in `sirloinbh/cert-manager`. Do not apply this
 
 - Before you create or update a PR, run the related tests and the required checks on the final change. Leave the test code you added or changed, the behavior verified, and the real run commands and pass/fail/skip in the docs and the PR. For the required commands and the DB integration test conditions, follow the project `AGENTS.md`. Do not add app tests that are not needed to a simple docs or skill change.
 - Fix failures, and record in the docs and the PR separately the checks you could not run, the DB tests that were skipped, and the browser verification that is not done. If the verification you need is blocked, make the PR a draft.
-- Push only the work branch. The PR target is `main` of `sirloinbh/cert-manager`. The subtree sync script pushes main and the sub-repositories, so do not use it in this step.
+- Push only the work branch. The PR target is `main` of `sirloinbh/cert-manager`.
 - If a PR for the same head branch exists, update it and do not create a duplicate.
 - Pass the PR body as a UTF-8 file. Include the problem and the behavior after the change, the main changes, the real check commands and results, the evidence that is available for a screen change, and `Closes #<number>`. If there are no images, write why and the limits of the verification.
 - Check the GitHub Actions results and fix related failures. Tell them if a check is still running. If you changed code after creating the PR, run the affected checks again and update the results in the docs and the PR.

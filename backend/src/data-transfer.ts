@@ -3,6 +3,7 @@ import type { PoolClient } from 'pg';
 import { csvCell } from './standard/files.js';
 import { exportLevel, type LevelBackup } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
+import { logStorageError } from './storage-log.js';
 import { currentIsOwner } from './user-scope.js';
 
 // Personal data backup (#210). Which tables leave the database, in which columns, and how they are written.
@@ -214,7 +215,8 @@ async function attachFiles(
         row['file'] = object.bytes.toString('base64');
         report.included += 1;
       }
-    } catch {
+    } catch (error) {
+      logStorageError('storage_read_failed', key, error);
       miss('The file could not be read from storage');
     }
   }

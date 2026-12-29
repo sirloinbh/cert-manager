@@ -14,7 +14,7 @@ Follow the project's AGENTS.md and the cert-manager-implementation procedure tog
 - For a refactor, verify that existing behavior is kept. If the related tests are enough you can keep them as they are, but strengthen the scenarios that are missing.
 - Verify results the user sees and domain rules rather than writing tests that repeat the internal implementation. Choose the normal path and the input errors, boundaries, and failure paths related to the change.
 - Choose unit tests for business logic, integration tests for API, DB saves, and transactions, and component or browser tests for screen input and save flows. Do not add every kind to every change.
-- Check the test tools and commands that are installed now. Do not report that you used tools that are not adopted yet, such as Vitest or Playwright, as if they were installed.
+- Use the tools this repository has: `node:test` through `tsx` for the backend (`backend/test`), Vitest with React Testing Library for the screens (`frontend/src/**/*.test.ts(x)`), and Playwright for browser tests (`e2e/`, `npm run test:e2e`, needs a dedicated test DB). Do not report a tool that is not installed as used.
 - Keep test data separate from production and user data. Write checks that depend on time, dates, or random values so that they verify the same meaning even when the run environment changes.
 
 ## Before committing

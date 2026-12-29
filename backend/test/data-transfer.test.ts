@@ -6,7 +6,7 @@ import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
 import { exportTables, exportVersion, toCsv } from '../src/data-transfer.js';
-import { listenLocally, withApi } from './helpers.js';
+import { listenLocally, storageErrors, withApi } from './helpers.js';
 
 type Query = { text: string };
 
@@ -194,7 +194,8 @@ test('without file storage every file is listed as missing instead of failing th
   );
 });
 
-test('a storage error on one file leaves that file out and keeps the rest', async () => {
+test('a storage error on one file leaves that file out, keeps the rest and is logged', async (t) => {
+  const lines = storageErrors(t);
   const { memoryStorage } = await import('../src/storage.js');
   const storage = memoryStorage();
   await storage.put('k2', png, 'image/png');
@@ -216,6 +217,9 @@ test('a storage error on one file leaves that file out and keeps the rest', asyn
     },
     { today, storage: broken },
   );
+  assert.deepEqual(lines(), [
+    { level: 'error', event: 'storage_read_failed', key: 'k1', name: 'Error', message: 'boom' },
+  ]);
 });
 
 test('the CSV export does not read the files', async () => {

@@ -17,4 +17,4 @@ This file holds the rules that apply only to cert-manager. The common instructio
 
 ## Service rules
 
-- None yet. When a domain rule that applies only to this project appears, write it here.
+- **The app has a sign-in.** Every `/api` path except `/api/health` needs a session from the shared owner-only sign-in (`sirloinbh/shared-auth`), and the app runs in production behind it. This replaces the "no login" sentence in AGENTS.md. Only a local run with `NODE_ENV=development` or `AUTH_DISABLED=1` goes without it.

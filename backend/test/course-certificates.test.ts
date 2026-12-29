@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { memoryStorage } from '../src/storage.js';
-import { withApi } from './helpers.js';
+import { storageErrors, withApi } from './helpers.js';
 
 type Query = { text: string; values: unknown[] };
 
@@ -116,6 +116,24 @@ test('a delete answers 204', async () => {
   });
 });
 
+test('a file that a delete leaves behind is logged, and the delete still answers 204 (#393)', async (t) => {
+  const lines = storageErrors(t);
+  const storage = memoryStorage();
+  storage.delete = () => Promise.reject(new Error('AccessDenied'));
+  const { pool } = fakePool(() => ({ rows: [{ fileKey: 'k1' }], rowCount: 1 }));
+  await withApi(
+    pool,
+    async (call) => {
+      assert.equal((await call(`${path}/3`, { method: 'DELETE' })).status, 204);
+    },
+    { storage },
+  );
+  assert.deepEqual(
+    lines().map((line) => [line['event'], line['key'], line['message']]),
+    [['storage_delete_failed', 'k1', 'AccessDenied']],
+  );
+});
+
 // #238 Files.
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
@@ -175,6 +193,11 @@ test('a PNG, JPEG or PDF is stored, the record answers its type, and the old fil
       assert.equal(download.status, 200);
       assert.equal(download.headers.get('content-type'), 'application/pdf');
       assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
+      // Chrome and Edge open a PDF with this policy, `sandbox` included (#401).
+      assert.equal(
+        download.headers.get('content-security-policy'),
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      );
       assert.deepEqual(Buffer.from(await download.arrayBuffer()), pdf);
     },
   );

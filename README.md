@@ -50,9 +50,36 @@ Express + Zod  --  pg  -->  PostgreSQL 17
 
 ## Run
 
+Both ways need a `.env` and the shared packages from GitHub Packages, so set `NODE_AUTH_TOKEN` to a GitHub token with `read:packages` in the terminal first.
+
 ```powershell
-Copy-Item .env.example .env   # change the password, then run
+Copy-Item .env.example .env   # then change the password, in both places
+npm ci
+docker compose up -d --wait db
+npm run db:migrate            # the images do not apply migrations
+```
+
+### For development, without the sign-in
+
+Uncomment `AUTH_DISABLED=1` in `.env`, then:
+
+```powershell
+npm run dev
+```
+
+Open http://localhost:5206 . The API listens on this computer only.
+
+### The containers, with the sign-in
+
+Compose always turns the sign-in on. Before the first start:
+
+- Set `OWNER_USER_ID` in `.env` to the owner's shared-auth user id. Without it the API container stops with "OWNER_USER_ID is required", and the web container never starts.
+- Create the two networks the app shares with other services, unless [shared-auth](https://github.com/sirloinbh/shared-auth) and [shared-ai](https://github.com/sirloinbh/shared-ai) already did: `docker network create shared-auth` and `docker network create shared-ai`.
+
+```powershell
 docker compose up --build -d
 ```
 
-Open http://localhost:8106 . Data is stored in the `cert-manager-data` volume; `docker compose down -v` deletes it. Without `AUTH_INTERNAL_URL` the API runs without the sign-in, for local use only. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Open http://localhost:8106 . The pages load, but every `/api` call except the health check needs a session from a running shared-auth.
+
+Data is stored in the `cert-manager-data` volume; `docker compose down -v` deletes it. Node versions, the command table, ports and the repo layout are in [CONTRIBUTING.md](CONTRIBUTING.md).
