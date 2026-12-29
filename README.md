@@ -22,7 +22,7 @@ The app runs at `cert-manager.<root domain>` behind the shared owner-only sign-i
 - **Course certificates:** completion certificates with their original files.
 - **Today and alerts:** what to do today, and things to do outside the app with a reminder date and a link.
 - **Dashboard and level:** a summary of the nearest exams and tasks, and a goal level page with sub-goals.
-- **Search and backup:** search across the records, and a JSON download and restore of all data.
+- **Search and backup:** search across the certification goals, course certificates, study stages and study tasks, and a JSON download and restore of all data.
 - **Read tools for shared-ai:** the certifications and today's summary can be asked about through the shared AI service.
 
 ## Architecture
