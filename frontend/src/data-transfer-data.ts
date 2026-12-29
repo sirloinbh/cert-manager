@@ -18,6 +18,7 @@ export const exportTables = [
   { name: 'studyStages', label: 'Study stages' },
   { name: 'studyTasks', label: 'Study tasks' },
   { name: 'userActions', label: 'Custom tasks' },
+  { name: 'courseCertificates', label: 'Course certificates' },
 ] as const;
 
 export const exportCsvPath = (table: string) => `${exportJsonPath}/${table}`;
