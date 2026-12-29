@@ -52,7 +52,9 @@ export function DashboardKpis({ today, paths }: { today: string; paths: Certific
               goals.state === 'ok'
                 ? next
                   ? `${next.name} · ${examCountdown(next.daysUntilExam)}`
-                  : 'No exam date set'
+                  : goals.data.certifications.some((item) => item.targetExamDate !== null)
+                    ? 'No upcoming exam'
+                    : 'No exam date set'
                 : 'Loading'
             }
           />

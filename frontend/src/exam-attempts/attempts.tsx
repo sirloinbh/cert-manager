@@ -1,7 +1,8 @@
 import { ClipboardCheck } from 'lucide-react';
-import { type MouseEvent, useId, useState } from 'react';
+import { type MouseEvent, useEffect, useId, useState } from 'react';
+import { useSearchParams } from 'react-router';
 
-import { type Certification } from '../certification-data';
+import { type Certification, preparing, type Status, statusLabels } from '../certification-data';
 import { Timeline, TimelineItem } from '../components/list/timeline';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -30,7 +31,7 @@ import { type GradeScale } from '../grade-scale-data';
 import { GradeLadder } from '../grade-scales';
 import { RequestError } from '../lib/api';
 import { useCreateKey } from '../lib/create-key';
-import { formatDate } from '../lib/format';
+import { formatDate, serviceToday } from '../lib/format';
 import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
@@ -44,15 +45,26 @@ type AttemptList = Awaited<ReturnType<typeof examAttemptApi.list>>;
 
 const loadAttempts = (id: string) => examAttemptApi.list(Number(id));
 
-/** The section on a goal's detail page. Marking the goal passed is left to the page that owns the goal. */
+/** The goal status to offer after an attempt got a new outcome, or undefined to leave the status alone (#409). */
+function statusToOffer(goal: Certification, input: ExamAttemptInput, today: string) {
+  if (input.outcome === 'passed') return goal.status === 'passed' ? undefined : 'passed';
+  // An attempt before the exam the goal is heading for, or one still to come, does not settle the goal.
+  const ahead = goal.targetExamDate !== null && goal.targetExamDate >= today;
+  if (input.examDate > today || (ahead && input.examDate < (goal.targetExamDate ?? ''))) return;
+  if (input.outcome === 'waiting' && preparing.includes(goal.status)) return 'taken';
+  if (input.outcome === 'failed' && [...preparing, 'taken'].includes(goal.status)) return 'failed';
+  return;
+}
+
+/** The section on a goal's detail page. Changing the goal's status is left to the page that owns the goal. */
 export function ExamAttempts({
   certification,
   gradeScale,
-  onMarkPassed,
+  onSetStatus,
 }: {
   certification: Certification;
   gradeScale: GradeScale | undefined;
-  onMarkPassed: () => Promise<unknown>;
+  onSetStatus: (status: Status) => Promise<unknown>;
 }) {
   const attemptsKey = queryKeys.attempts(certification.id);
   const { loaded, data } = useEditableData(attemptsKey, () =>
@@ -102,14 +114,29 @@ export function ExamAttempts({
       }),
     },
   );
+  const [params, setParams] = useSearchParams();
   // The attempt stays while the dialog closes, so its title and form do not change as it fades out.
-  const [editing, setEditing] = useState<{ open: boolean; attempt: ExamAttempt | null }>({
-    open: false,
+  const [editing, setEditing] = useState<{
+    open: boolean;
+    attempt: ExamAttempt | null;
+    examDate?: string;
+  }>({
+    // The prompt on the Today page links here with ?record=result (#409).
+    open: params.has('record'),
     attempt: null,
+    examDate: certification.targetExamDate ?? '',
   });
+  // Taken out of the address, so a reload or Back does not open the form again.
+  useEffect(() => {
+    if (params.has('record')) setParams({}, { replace: true });
+  }, [params, setParams]);
   const [saving, setSaving] = useState(false);
   const key = useCreateKey();
-  const [askPassed, setAskPassed] = useState(false);
+  // The status stays while the question closes, like the attempt above.
+  const [question, setQuestion] = useState<{ open: boolean; status: Status }>({
+    open: false,
+    status: 'passed',
+  });
   const titleId = useId();
   const focus = useSectionFocus();
   const openForm = (event: MouseEvent<HTMLElement>, attempt: ExamAttempt | null) => {
@@ -126,8 +153,9 @@ export function ExamAttempts({
     }
     setEditing({ open: false, attempt });
     toast.success('Saved the exam attempt');
-    const newlyPassed = input.outcome === 'passed' && attempt?.outcome !== 'passed';
-    if (newlyPassed && certification.status !== 'passed') setAskPassed(true);
+    if (input.outcome === attempt?.outcome) return;
+    const status = statusToOffer(certification, input, data?.today ?? serviceToday());
+    if (status) setQuestion({ open: true, status });
   };
 
   const remove = async (attempt: ExamAttempt) => {
@@ -267,19 +295,20 @@ export function ExamAttempts({
             certification={certification}
             gradeScale={gradeScale}
             attempt={editing.attempt}
+            examDate={editing.examDate}
             onSubmit={(input) => save(editing.attempt, input)}
           />
         </DialogContent>
       </Dialog>
       <ConfirmDialog
-        open={askPassed}
-        onOpenChange={setAskPassed}
-        title="Change the goal status to Passed?"
-        description={`This changes the status of the '${certification.name}' goal to "Passed".`}
+        open={question.open}
+        onOpenChange={(open) => setQuestion((current) => ({ ...current, open }))}
+        title={`Change the goal status to ${statusLabels[question.status]}?`}
+        description={`This changes the status of the '${certification.name}' goal to "${statusLabels[question.status]}".`}
         confirmLabel="Change"
         cancelLabel="Keep as is"
         destructive={false}
-        onConfirm={onMarkPassed}
+        onConfirm={() => onSetStatus(question.status)}
         returnFocusRef={focus.heading}
       />
     </section>

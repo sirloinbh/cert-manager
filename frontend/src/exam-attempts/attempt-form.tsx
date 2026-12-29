@@ -28,15 +28,18 @@ export function AttemptForm({
   certification,
   gradeScale,
   attempt,
+  examDate = '',
   onSubmit,
 }: {
   certification: Certification;
   gradeScale: GradeScale | undefined;
   attempt: ExamAttempt | null;
+  /** The date a new attempt starts with. */
+  examDate?: string | undefined;
   onSubmit: (input: ExamAttemptInput) => Promise<unknown>;
 }) {
   const [form, setForm] = useState<FormState>({
-    examDate: attempt?.examDate ?? '',
+    examDate: attempt?.examDate ?? examDate,
     outcome: attempt?.outcome ?? 'waiting',
     score: attempt?.score === null || attempt === null ? '' : String(attempt.score),
     grade: attempt?.grade ?? '',

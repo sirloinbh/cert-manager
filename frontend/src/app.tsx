@@ -19,6 +19,7 @@ import { SegmentedControl } from './components/ui/segmented-control';
 import { Skeleton } from './components/ui/skeleton';
 import { Toaster } from './components/ui/sonner';
 import { DashboardKpis } from './dashboard-kpis';
+import { ExamResults } from './exam-attempts/exam-results';
 import { FirstRunGuide } from './first-run-guide';
 import { type Health, healthText } from './health';
 import { serviceToday } from './lib/format';
@@ -242,6 +243,7 @@ function AppRoutes() {
                   path={pages.today}
                   element={
                     <Page title="Today" health={health}>
+                      <ExamResults paths={certificationPaths} />
                       <TodayTasks paths={certificationPaths} />
                     </Page>
                   }
