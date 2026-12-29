@@ -12,6 +12,8 @@ import { currentIsOwner } from './user-scope.js';
 // a row whose natural key is already in the database is skipped and never overwritten, and every other
 // row is added. Rows match on natural keys, not ids; a row that points at another row follows that row's
 // match, so children of a skipped parent are matched against the parent that already exists.
+// A key may repeat (two tasks with one title are valid), so rows pair one to one: a file row never matches a row
+// this import added, or a row that another file row already matched (#390). See matchExisting.
 //
 // Natural keys (the one place to change them):
 //   certifications  name + category + issuer
@@ -42,6 +44,50 @@ const inserted = async (client: PoolClient, text: string, values: unknown[]) => 
   return id;
 };
 
+type Keyed = { id: number; createdAt: string };
+
+/**
+ * Pairs file rows with the rows already in the database, one to one, and returns the file id → database id of each
+ * pair. A file row left out has no counterpart and must be added. Call it before inserting into the table, so a row
+ * from the file can never count as existing.
+ *
+ * `select` takes the key's values and returns `id, created_at` in the same order as `items`. Rows that share a key are
+ * paired by creation time first, which a restore keeps, so twins stay apart after a reorder or when one was deleted.
+ * What is left pairs in order.
+ */
+async function matchExisting<T extends Keyed>(
+  client: PoolClient,
+  items: readonly T[],
+  keyOf: (item: T) => unknown[],
+  select: string,
+): Promise<Ids> {
+  const groups = new Map<string, { key: unknown[]; items: T[] }>();
+  for (const item of items) {
+    const key = keyOf(item);
+    const name = JSON.stringify(key);
+    const group = groups.get(name);
+    if (group) group.items.push(item);
+    else groups.set(name, { key, items: [item] });
+  }
+  const matches: Ids = new Map();
+  for (const group of groups.values()) {
+    const { rows: free } = await client.query<{ id: number; created_at: Date }>(select, group.key);
+    const pair = (item: T, index: number) => {
+      const [row] = index < 0 ? [] : free.splice(index, 1);
+      if (row) matches.set(item.id, row.id);
+    };
+    for (const item of group.items) {
+      const created = Date.parse(item.createdAt);
+      pair(
+        item,
+        free.findIndex((row) => row.created_at.getTime() === created),
+      );
+    }
+    for (const item of group.items) if (!matches.has(item.id)) pair(item, 0);
+  }
+  return matches;
+}
+
 /** Runs inside the caller's transaction: any error leaves the caller to roll everything back. */
 export async function mergeImport(
   client: PoolClient,
@@ -68,12 +114,14 @@ export async function mergeImport(
 
   // Parents are written before their children, and the file's ids are translated to the database's.
   const goals: Ids = new Map();
+  const knownGoals = await matchExisting(
+    client,
+    tables.certifications,
+    (item) => [item.name, item.category, item.issuer],
+    `SELECT id, created_at FROM certifications WHERE name = $1 AND category = $2 AND issuer = $3 ORDER BY id`,
+  );
   for (const item of tables.certifications) {
-    const existing = await one(
-      client,
-      `SELECT id FROM certifications WHERE name = $1 AND category = $2 AND issuer = $3 ORDER BY id LIMIT 1`,
-      [item.name, item.category, item.issuer],
-    );
+    const existing = knownGoals.get(item.id);
     const id =
       existing ??
       (await inserted(
@@ -103,13 +151,15 @@ export async function mergeImport(
     count('certifications', existing !== undefined);
   }
 
+  const knownAttempts = await matchExisting(
+    client,
+    tables.examAttempts,
+    (item) => [goals.get(item.certificationId)!, item.examDate],
+    `SELECT id, created_at FROM exam_attempts WHERE certification_id = $1 AND exam_date = $2 ORDER BY id`,
+  );
   for (const item of tables.examAttempts) {
     const goalId = goals.get(item.certificationId)!;
-    const existing = await one(
-      client,
-      `SELECT id FROM exam_attempts WHERE certification_id = $1 AND exam_date = $2 LIMIT 1`,
-      [goalId, item.examDate],
-    );
+    const existing = knownAttempts.get(item.id);
     if (existing === undefined) {
       await client.query(
         `INSERT INTO exam_attempts
@@ -152,13 +202,16 @@ export async function mergeImport(
   };
 
   const stages: Ids = new Map();
-  for (const item of [...tables.studyStages].sort((a, b) => a.position - b.position)) {
+  const fileStages = [...tables.studyStages].sort((a, b) => a.position - b.position);
+  const knownStages = await matchExisting(
+    client,
+    fileStages,
+    (item) => [goals.get(item.certificationId)!, item.title],
+    `SELECT id, created_at FROM study_stages WHERE certification_id = $1 AND title = $2 ORDER BY position`,
+  );
+  for (const item of fileStages) {
     const goalId = goals.get(item.certificationId)!;
-    const existing = await one(
-      client,
-      `SELECT id FROM study_stages WHERE certification_id = $1 AND title = $2 ORDER BY id LIMIT 1`,
-      [goalId, item.title],
-    );
+    const existing = knownStages.get(item.id);
     const id =
       existing ??
       (await inserted(
@@ -179,13 +232,16 @@ export async function mergeImport(
     count('studyStages', existing !== undefined);
   }
 
-  for (const item of [...tables.studyTasks].sort((a, b) => a.position - b.position)) {
+  const fileTasks = [...tables.studyTasks].sort((a, b) => a.position - b.position);
+  const knownTasks = await matchExisting(
+    client,
+    fileTasks,
+    (item) => [stages.get(item.stageId)!, item.title],
+    `SELECT id, created_at FROM study_tasks WHERE stage_id = $1 AND title = $2 ORDER BY position`,
+  );
+  for (const item of fileTasks) {
     const stageId = stages.get(item.stageId)!;
-    const existing = await one(
-      client,
-      `SELECT id FROM study_tasks WHERE stage_id = $1 AND title = $2 LIMIT 1`,
-      [stageId, item.title],
-    );
+    const existing = knownTasks.get(item.id);
     if (existing === undefined) {
       await client.query(
         `INSERT INTO study_tasks (stage_id, title, position, due_date, completed_at, created_at, updated_at)
@@ -204,12 +260,14 @@ export async function mergeImport(
     count('studyTasks', existing !== undefined);
   }
 
+  const knownActions = await matchExisting(
+    client,
+    tables.userActions,
+    (item) => [item.title, item.remindFrom],
+    `SELECT id, created_at FROM user_actions WHERE title = $1 AND remind_from = $2 ORDER BY id`,
+  );
   for (const item of tables.userActions) {
-    const existing = await one(
-      client,
-      `SELECT id FROM user_actions WHERE title = $1 AND remind_from = $2 LIMIT 1`,
-      [item.title, item.remindFrom],
-    );
+    const existing = knownActions.get(item.id);
     if (existing === undefined) {
       await client.query(
         `INSERT INTO user_actions
@@ -230,12 +288,15 @@ export async function mergeImport(
     count('userActions', existing !== undefined);
   }
 
+  const knownCertificates = await matchExisting(
+    client,
+    tables.courseCertificates,
+    (item) => [item.title, item.provider, item.completedOn],
+    `SELECT id, created_at FROM course_certificates
+     WHERE title = $1 AND provider = $2 AND completed_on = $3 ORDER BY id`,
+  );
   for (const item of tables.courseCertificates) {
-    const existing = await one(
-      client,
-      `SELECT id FROM course_certificates WHERE title = $1 AND provider = $2 AND completed_on = $3 LIMIT 1`,
-      [item.title, item.provider, item.completedOn],
-    );
+    const existing = knownCertificates.get(item.id);
     if (existing === undefined) {
       const id = await one(
         client,
