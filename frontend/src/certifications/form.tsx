@@ -296,7 +296,7 @@ export function FormFields({
         />
       </div>
       <Notice notice={notice.notice} />
-      <StickyActionBar label="Save the goal" className="bottom-14 sm:bottom-0 sm:justify-start">
+      <StickyActionBar label="Save the goal" className="bottom-14 sm:justify-start md:bottom-0">
         <SaveButton pending={pending}>{submitLabel}</SaveButton>
         <Button asChild variant="outline">
           <Link to={cancelTo}>Cancel</Link>

@@ -104,8 +104,8 @@ export function Week({ today, paths }: { today: string; paths: CertificationPath
                     <p className="text-body-sm text-muted-foreground">Nothing planned</p>
                   ) : null}
                   {dayExams.map((item) => (
-                    <p key={`exam-${item.id}`} className="text-body-sm break-keep">
-                      Exam:{' '}
+                    <p key={`exam-${item.id}`} className="flex items-center gap-1 text-body-sm">
+                      <span className="shrink-0">Exam:</span>
                       <Link to={paths.detail(item.id)} className={linkClass}>
                         {item.name}
                       </Link>
