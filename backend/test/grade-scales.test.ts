@@ -6,12 +6,30 @@ import type { Pool } from 'pg';
 import { gradeScales } from '../src/grade-scales.js';
 import { withApi } from './helpers.js';
 
+// Every field the API sends; the saved values themselves are read from the query.
+const saved = {
+  id: 8,
+  name: '토익',
+  category: 'english',
+  issuer: '',
+  status: 'planned',
+  goalText: '',
+  targetScore: null,
+  targetExamDate: null,
+  daysUntilExam: null,
+  validityKind: 'unknown',
+  validityMonths: null,
+  memo: '',
+  gradeScale: 'toeic',
+  targetGrade: null,
+};
+
 function fakePool() {
   const queries: { values: unknown[] }[] = [];
   const pool = {
     query: async (_text: string, values: unknown[] = []) => {
       queries.push({ values });
-      return { rows: [{ id: 8, name: '토익' }] };
+      return { rows: [saved] };
     },
   } as unknown as Pool;
   return { pool, queries };
