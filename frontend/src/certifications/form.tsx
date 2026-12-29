@@ -58,6 +58,7 @@ export function FormFields({
   initial: FormState;
   submitLabel: string;
   cancelTo: string;
+  /** Resolves with false when nothing was sent, so the form can be used again. */
   onSubmit: (input: CertificationInput) => Promise<unknown>;
 }) {
   const [form, setForm] = useState(initial);
@@ -88,10 +89,15 @@ export function FormFields({
     }
     setPending(true);
     notice.clear();
-    onSubmit(toInput(form)).catch((error: unknown) => {
-      notice.error(error, 'Could not save');
-      setPending(false);
-    });
+    onSubmit(toInput(form)).then(
+      (sent) => {
+        if (sent === false) setPending(false);
+      },
+      (error: unknown) => {
+        notice.error(error, 'Could not save');
+        setPending(false);
+      },
+    );
   };
 
   return (
