@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeAll, expect, test } from 'vitest';
 
@@ -438,6 +438,26 @@ test('a new validity shows the expiry dates it replaces before it is saved (#407
   ).toBeInTheDocument();
   expect(sent.filter((call) => call.method === 'PUT')).toHaveLength(1);
   expect(window.location.pathname).toBe('/certifications/1');
+});
+
+test('the dashboard asks for the latest attempts again after a goal is edited (#404)', async () => {
+  const { sent } = fakeApi([toeic]);
+  const asked = () => sent.filter((call) => call.path === '/api/exam-attempts/latest').length;
+  // Moves inside the app, as the browser's back button does, so what was loaded stays cached.
+  const go = (path: string) =>
+    act(() => {
+      window.history.pushState(null, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
+  open('/dashboard');
+  await waitFor(() => expect(asked()).toBe(1));
+  go('/certifications/1/edit');
+  await screen.findByLabelText('Certification name');
+  pickNoExpiry();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await screen.findByRole('heading', { level: 1, name: '토익' });
+  go('/dashboard');
+  await waitFor(() => expect(asked()).toBe(2));
 });
 
 test('a goal saved without a new validity is not asked about (#407)', async () => {

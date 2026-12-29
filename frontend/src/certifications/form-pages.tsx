@@ -55,9 +55,8 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
   const navigate = useNavigate();
   const updateGoal = useWrite(
     (input: CertificationInput) => certificationApi.update(Number(id), input),
-    {
-      invalidate: [queryKeys.goals, queryKeys.tasks],
-    },
+    // The server also moves the attempts' expiry dates, and the latest attempts carry the goal's name (#404).
+    { invalidate: [queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts] },
   );
   // #407 A new validity rewrites the expiry dates of the attempts, so it is saved only after they were shown.
   const [question, setQuestion] = useState<{
