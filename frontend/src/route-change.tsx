@@ -28,17 +28,16 @@ export function RouteChange({
     shown.current = pathname;
     if (type === 'POP') return;
     window.scrollTo(0, 0);
-    // The More menu and the search dialog fade out after the page changed, and then hand focus back to their button.
-    const leaving = document.querySelector('[role="dialog"]');
-    let timer = 0;
+    // The More menu and the search dialog hand focus back to their button when they are gone, at once or after they
+    // faded out, so the page takes the focus after that.
+    const leaving = document.querySelector('[role="dialog"][data-state="closed"]');
     const focus = () => {
       if (leaving?.isConnected) timer = window.setTimeout(focus, 50);
       // A dialog that the new page opened keeps its focus.
       else if (!document.activeElement?.closest('[role="dialog"]'))
         document.getElementById('main')?.focus({ preventScroll: true });
     };
-    if (leaving) timer = window.setTimeout(focus, 50);
-    else focus();
+    let timer = window.setTimeout(focus, 50);
     return () => window.clearTimeout(timer);
   }, [pathname, type]);
   return null;
