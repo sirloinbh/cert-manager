@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeAll, expect, test, vi } from 'vitest';
 
 import { App } from './app';
@@ -122,4 +122,53 @@ test.each([
   expect(await screen.findByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
   expect(window.location.pathname + window.location.search).toBe(to);
   expect(screen.getByRole('radio', { name: view })).toBeChecked();
+});
+
+test('a followed link opens the page at the top, with focus on its content and its own title (#403)', async () => {
+  health({ today: '2026-10-26' });
+  const scrollTo = vi.spyOn(window, 'scrollTo');
+  render(<App />);
+  expect(document.title).toBe('Today - Cert Manager');
+  // Opening the app moves nothing.
+  expect(scrollTo).not.toHaveBeenCalled();
+  expect(document.body).toHaveFocus();
+
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  fireEvent.click(within(menu).getByRole('link', { name: 'Certifications' }));
+  await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  expect(scrollTo).toHaveBeenCalledExactlyOnceWith(0, 0);
+  expect(document.title).toBe('Certifications - Cert Manager');
+});
+
+test('back keeps the scroll position to the browser and still names the page (#403)', async () => {
+  health({ today: '2026-10-26' });
+  render(<App />);
+  const menu = screen.getByRole('navigation', { name: 'Main menu' });
+  fireEvent.click(within(menu).getByRole('link', { name: 'Settings' }));
+  await waitFor(() => expect(document.title).toBe('Settings - Cert Manager'));
+  const scrollTo = vi.spyOn(window, 'scrollTo');
+  act(() => window.history.back());
+  await waitFor(() => expect(document.title).toBe('Today - Cert Manager'));
+  expect(scrollTo).not.toHaveBeenCalled();
+});
+
+test('changing a view of the same page moves neither scroll nor focus (#403)', async () => {
+  health({ today: '2026-10-26' });
+  window.history.replaceState(null, '', '/dashboard');
+  render(<App />);
+  const scrollTo = vi.spyOn(window, 'scrollTo');
+  fireEvent.click(await screen.findByRole('radio', { name: '12 weeks' }));
+  expect(window.location.search).toBe('?view=12weeks');
+  expect(scrollTo).not.toHaveBeenCalled();
+  expect(screen.getByRole('main')).not.toHaveFocus();
+});
+
+test('a page chosen in the More menu gets the focus once the menu has closed (#403)', async () => {
+  health({ today: '2026-10-26' });
+  render(<App />);
+  fireEvent.click(screen.getByRole('button', { name: 'More' }));
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Settings' }));
+  expect(document.title).toBe('Settings - Cert Manager');
+  await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

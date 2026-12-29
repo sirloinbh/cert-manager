@@ -17,6 +17,9 @@ window.matchMedia ??= (query: string) =>
     dispatchEvent: () => false,
   }) as MediaQueryList;
 
+// jsdom only logs that it cannot scroll; a page change scrolls to the top (#403).
+window.scrollTo = () => {};
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
