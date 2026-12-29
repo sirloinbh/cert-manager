@@ -27,8 +27,9 @@ export function TaskRow({
   const id = useId();
   const done = task.completedAt !== null;
   return (
-    <SwipeToDelete itemLabel={`${task.title} by swipe`} onDelete={onRemove} className="py-2">
-      <div className="flex items-center justify-between gap-3 bg-card">
+    <SwipeToDelete itemLabel={`${task.title} by swipe`} onDelete={onRemove}>
+      {/* The padding belongs here, not on SwipeToDelete: only this row covers the Delete button behind it (#397). */}
+      <div className="flex items-center justify-between gap-3 bg-card py-2.5">
         <div className="flex min-w-0 items-start gap-3">
           <Checkbox
             id={id}
