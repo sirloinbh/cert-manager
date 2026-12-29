@@ -10,6 +10,7 @@ import {
   validityLabels,
 } from './certification-data';
 import { addMonths, seoulToday } from './components/ui/date-fields';
+import type { LatestAttempt } from './exam-attempt-data';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { must } from './test/must';
@@ -49,6 +50,7 @@ function fakeApi(
   initial: Certification[] = [],
   options: {
     deleteFails?: boolean;
+    latest?: LatestAttempt[];
     progress?: {
       certificationId: number;
       certificationName: string;
@@ -85,7 +87,11 @@ function fakeApi(
         }),
     ],
     // The attempt and plan screens have their own tests.
-    ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
+    [
+      'GET',
+      '/api/exam-attempts/latest',
+      () => reply(200, { today, attempts: options.latest ?? [] }),
+    ],
     ['GET', /\/api\/certifications\/\d+\/attempts/, () => reply(200, { today, attempts: [] })],
     // #290 The dashboard summary's "tasks left this week" card asks for the week.
     [
@@ -220,9 +226,10 @@ test('To earn lists every status but passed, and Earned lists passed ones only',
   expect(screen.queryByRole('link', { name: '토익' })).toBeNull();
   expect(screen.queryByRole('link', { name: 'OPIc' })).toBeNull();
   expect(window.location.search).toBe('?view=earned');
-  expect(screen.getByRole('link', { name: '운전면허' }).closest('li')).toHaveTextContent(
-    '5 days ago',
-  );
+  // The old target exam date says nothing about an earned certificate (#410).
+  const row = screen.getByRole('link', { name: '운전면허' }).closest('li')!;
+  await waitFor(() => expect(row).toHaveTextContent('No result recorded'));
+  expect(row).not.toHaveTextContent('5 days ago');
 });
 
 test('an opened ?view=earned address shows Earned, and a goal with no exam date comes after dated ones', async () => {
@@ -248,6 +255,53 @@ test('a goal to earn shows its target score and study plan progress', async () =
   const awsRow = screen.getByRole('link', { name: 'AWS Cloud Practitioner' }).closest('li')!;
   expect(awsRow).toHaveTextContent('Target scoreNot set');
   expect(awsRow).toHaveTextContent('No study plan yet');
+});
+
+test('an Earned card shows the attempt date, the result and whether it is still valid (#410)', async () => {
+  const earned = (id: number, name: string) =>
+    goal({
+      id,
+      name,
+      category: 'dev',
+      status: 'passed',
+      validityKind: 'months',
+      validityMonths: 24,
+    });
+  const latest = (certificationId: number, fields: Partial<LatestAttempt>): LatestAttempt => ({
+    id: certificationId + 100,
+    certificationId,
+    name: '',
+    validityKind: 'months',
+    examDate: '2025-05-10',
+    outcome: 'passed',
+    score: null,
+    grade: null,
+    expiresOn: null,
+    daysUntilExpiry: null,
+    memo: '',
+    ...fields,
+  });
+  const { sent } = fakeApi(
+    [earned(1, 'Valid'), earned(2, 'Expiring'), earned(3, 'Lapsed'), license],
+    {
+      latest: [
+        latest(1, { score: 905, expiresOn: '2027-05-10', daysUntilExpiry: 192 }),
+        latest(2, { expiresOn: '2026-11-19', daysUntilExpiry: 20 }),
+        latest(3, { outcome: 'scored', score: 700, expiresOn: '2026-10-20', daysUntilExpiry: -10 }),
+      ],
+    },
+  );
+  open('/certifications?view=earned');
+  const card = async (name: string) => (await screen.findByRole('link', { name })).closest('li')!;
+  await waitFor(async () =>
+    expect(await card('Valid')).toHaveTextContent('May 10, 2025 · 905ValidMay 10, 2027'),
+  );
+  expect(await card('Expiring')).toHaveTextContent(
+    'May 10, 2025 · PassedExpiring soonNov 19, 2026 · 20 days left',
+  );
+  expect(await card('Lapsed')).toHaveTextContent('May 10, 2025 · 700ExpiredOct 20, 2026');
+  expect(await card('운전면허')).toHaveTextContent('No result recorded');
+  expect(sent.filter((call) => call.path === '/api/exam-attempts/latest')).toHaveLength(1);
 });
 
 test('each view has its own empty state', async () => {

@@ -26,6 +26,7 @@ import { AddIcon } from '../lib/icons';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
+import { EarnedDetails } from './earned-details';
 import {
   filterGoals,
   goalFiltersChanged,
@@ -200,12 +201,19 @@ export function CertificationList({ paths }: { paths: CertificationPaths }) {
                         <StatusBadge status={item.status} />
                       )}
                     </div>
-                    <p className="text-body-sm">
-                      <ExamDate item={item} />
-                    </p>
-                    {view === 'to-earn' ? (
-                      <ToEarnDetails item={item} progress={progressByGoal.get(item.id)} />
-                    ) : null}
+                    {view === 'earned' ? (
+                      <EarnedDetails
+                        item={item}
+                        gradeScale={scales.find((scale) => scale.key === item.gradeScale)}
+                      />
+                    ) : (
+                      <>
+                        <p className="text-body-sm">
+                          <ExamDate item={item} />
+                        </p>
+                        <ToEarnDetails item={item} progress={progressByGoal.get(item.id)} />
+                      </>
+                    )}
                   </li>
                 ))}
               </ul>
