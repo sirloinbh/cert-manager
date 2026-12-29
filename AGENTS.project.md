@@ -9,7 +9,7 @@ This file holds the rules that apply only to cert-manager. The common instructio
 - **Merge guards (project-standards ADR-0016):** if the PR's "Check before merging" lists an item that needs the user's own decision, ask the user and do not merge. Merging is not applying: real production or AWS changes (for example `terraform apply` or a manual deploy action) still need the user's OK.
   - Merge sequential and stacked PRs in order. After the earlier PR merges, merge `origin/main` into the next PR branch, resolve conflicts, run the related tests again, push normally (no force), and merge after CI passes.
   - Still forbidden: merging while checks are failing or running, `--admin` or bypassing branch protection, replacing review by approving your own PR, pushing directly to `main`, and force push.
-  - A merge to `main` is not connected to automatic deploy right now. When deploy is connected, check the deploy result after merging.
+- **A merge to `main` deploys to production.** `deploy/autodeploy.sh` on the server looks at `main` every 2 minutes and deploys its newest commit once every workflow run of that commit passed, migrations included. Before the merge, everything the new version needs on the server must be in place (environment values, user steps); a missing one is an item for the user, so ask and do not merge. After the merge, check the deployed commit and the health as section 6 of the implementation skill says, and report a failure.
 
 ## Project-specific skills
 

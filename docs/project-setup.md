@@ -74,7 +74,7 @@ Copy them as they are into the new project's `AGENTS.md` too.
 | Tests           | `node:test` + `tsx --test`                          | Built into Node                                            | Unit, DB integration, UI (chapter 6 below)             |
 | Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                               |
 | CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build             |
-| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploy is not connected)        |
+| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploy does not use it)         |
 
 ### 3.2 [Recommended, not adopted] Candidates to adopt when needed
 
@@ -660,7 +660,7 @@ For requests to change features, fixes, refactoring, settings, docs, or skills, 
 - Do not commit or record .env, tokens, real backups, or Terraform state.
 - Do not overwrite user changes, and stage only the files you need.
 - Install or remove npm packages only after the user confirms again, and prefer --ignore-scripts.
-- Syncing the sub-repositories (scripts/push-repositories.ps1) and AWS deploy only on separate request.
+- Syncing the sub-repositories (scripts/push-repositories.ps1) and manual AWS deploys only on separate request. A merge to `main` deploys to production by itself once CI passes (`deploy/autodeploy.sh`).
 
 ## Verification commands
 
@@ -731,7 +731,7 @@ terraform {
 provider "aws" { region = var.region }
 ```
 
-### 12.2 Deploy alternatives (not connected yet; costs are estimates based on the official 2026-10-15 Seoul region prices)
+### 12.2 Deploy alternatives (drafts from before `deploy/autodeploy.sh`; costs are estimates based on the official 2026-10-15 Seoul region prices)
 
 | Alternative                              | Setup                                                                 | Monthly cost guide (before tax)                                          | Notes                                                                                  |
 | ---------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |

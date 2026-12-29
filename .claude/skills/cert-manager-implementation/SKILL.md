@@ -65,7 +65,10 @@ This skill applies to change work in `sirloinbh/cert-manager`. Do not apply this
 - **When all required CI checks on the final head pass, the agent (main agent or local worker) merges with a merge commit by running `scripts/gh-project.ps1 pr merge <url> --merge --match-head-commit <verified head SHA>` with the project GitHub wrapper.** After merging, check that the linked issue is closed.
 - Merge sequential and stacked PRs in order. When the earlier PR is merged, merge `origin/main` into the next PR branch, resolve conflicts, run the related tests again, push normally (no force), and merge after CI passes.
 - **Still forbidden:** merging while a check is failing or running, `--admin` or bypassing branch protection, replacing review by approving your own PR, pushing directly to `main`, and force push.
-- A merge to `main` is not connected to automatic deploy right now. When deploy is connected, check the deploy result after merging.
+- **A merge to `main` deploys to production.** `deploy/autodeploy.sh` runs on the server every 2 minutes and deploys the newest commit of `main` once every workflow run of that commit passed.
+  - Before merging, check that the server has what the new version needs: new required environment values, migrations that are safe on the existing data, and steps only the user can do. If something is missing, do not merge; tell the user the exact step.
+  - After merging, open `https://cert-manager.daysofme.com/api/health` until its `commit` is the merge commit (its first 12 characters) or a later one on `main`. The answer must be 200 with `"ok":true`. The deploy starts only after the CI run of `main` ends, so this takes as long as that run plus a few minutes.
+  - If the CI run of `main` or the deploy fails, or the health check does not answer 200, stop and report it to the user.
 - Deliver the issue URL, the branch name, the PR URL, the merge result, the verification results, and the remaining work.
 
 ## Authentication and failure handling
