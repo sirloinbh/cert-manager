@@ -14,9 +14,14 @@ export type CourseCertificate = {
   memo: string;
   /** The type of the uploaded file; null when there is none. */
   fileType: string | null;
+  /** Changes with every upload; null when there is no file. */
+  fileVersion: string | null;
 };
 
-export type CourseCertificateInput = Omit<CourseCertificate, 'id' | 'hours' | 'fileType'> & {
+export type CourseCertificateInput = Omit<
+  CourseCertificate,
+  'id' | 'hours' | 'fileType' | 'fileVersion'
+> & {
   // A value the user typed that is not a number is sent as it is, so the server names the problem.
   hours: number | string | null;
 };
@@ -31,7 +36,11 @@ export function fileProblem(file: Pick<File, 'type' | 'size'>) {
   return file.size > maxFileBytes ? 'The file must be 5 MB or smaller' : null;
 }
 
-export const fileUrl = (id: number) => `/api/course-certificates/${id}/file`;
+const fileUrl = (id: number) => `/api/course-certificates/${id}/file`;
+
+/** Where the browser shows the file. A replaced file has a new address, so the old one is not shown again (#400). */
+export const fileViewUrl = (item: Pick<CourseCertificate, 'id' | 'fileVersion'>) =>
+  `${fileUrl(item.id)}?v=${item.fileVersion}`;
 
 /** "12 hours", or empty when the course length is not set. */
 export const hoursText = (hours: number | null) => (hours === null ? '' : plural(hours, 'hour'));
