@@ -7,6 +7,7 @@ import { mergeImport } from '../data-transfer-import.js';
 import { withTransaction } from '../standard/db.js';
 import { HttpError } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
+import { logLeftover } from '../storage-log.js';
 import { body } from '../validation.js';
 
 // Backup of personal data (#210). The JSON file is the restore format; the CSV files are for reading in a spreadsheet.
@@ -67,7 +68,7 @@ export function registerDataTransferRoutes(
     } catch (error) {
       // The rows were rolled back, so the files put in storage for them belong to nothing.
       if (storage)
-        await Promise.all(written.map((key) => storage.delete(key).catch(() => undefined)));
+        await Promise.all(written.map((key) => storage.delete(key).catch(logLeftover(key))));
       throw error;
     }
   });
