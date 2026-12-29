@@ -10,7 +10,7 @@ import {
   validityLabels,
 } from './certification-data';
 import { addMonths, seoulToday } from './components/ui/date-fields';
-import type { LatestAttempt } from './exam-attempt-data';
+import type { ExamAttempt, LatestAttempt } from './exam-attempt-data';
 import { preloadPages } from './pages';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { must } from './test/must';
@@ -51,6 +51,8 @@ function fakeApi(
   options: {
     deleteFails?: boolean;
     latest?: LatestAttempt[];
+    saveFails?: boolean;
+    attempts?: ExamAttempt[];
     progress?: {
       certificationId: number;
       certificationName: string;
@@ -92,7 +94,11 @@ function fakeApi(
       '/api/exam-attempts/latest',
       () => reply(200, { today, attempts: options.latest ?? [] }),
     ],
-    ['GET', /\/api\/certifications\/\d+\/attempts/, () => reply(200, { today, attempts: [] })],
+    [
+      'GET',
+      /\/api\/certifications\/\d+\/attempts/,
+      () => reply(200, { today, attempts: options.attempts ?? [] }),
+    ],
     // #290 The dashboard summary's "tasks left this week" card asks for the week.
     [
       'GET',
@@ -130,6 +136,7 @@ function fakeApi(
       ({ path, body }) => {
         const { id, found } = one(path);
         if (!found) return notFound();
+        if (options.saveFails) return reply(500, { error: 'A server error occurred' });
         const updated = save(id, body ?? {});
         store = store.map((item) => (item.id === id ? updated : item));
         return reply(200, { certification: updated });
@@ -434,6 +441,79 @@ test('editing replaces the goal and the detail shows the new values', async () =
   });
   const details = screen.getByText('No expiry').closest('dl')!;
   expect(details).toHaveTextContent('Registered');
+});
+
+const passedAttempt: ExamAttempt = {
+  id: 11,
+  certificationId: 1,
+  examDate: '2025-05-10',
+  outcome: 'passed',
+  score: null,
+  grade: null,
+  expiresOn: '2027-06-30',
+  daysUntilExpiry: 243,
+  memo: '',
+};
+const pickNoExpiry = () =>
+  fireEvent.click(
+    within(screen.getByRole('radiogroup', { name: 'Validity' })).getByRole('radio', {
+      name: validityLabels.none,
+    }),
+  );
+
+test('a new validity shows the expiry dates it replaces before it is saved (#407)', async () => {
+  const { sent } = fakeApi([toeic], { attempts: [passedAttempt] });
+  open('/certifications/1/edit');
+  await screen.findByLabelText('Certification name');
+  pickNoExpiry();
+  const saveButton = screen.getByRole('button', { name: 'Save' });
+  saveButton.focus();
+  fireEvent.click(saveButton);
+  const dialog = await screen.findByRole('dialog', { name: 'Change the expiry dates?' });
+  expect(dialog).toHaveTextContent('Exam on May 10, 2025: Jun 30, 2027 → no date');
+  expect(sent.some((call) => call.method === 'PUT')).toBe(false);
+
+  // Cancelling sends nothing and leaves the form as typed, ready to save again.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(sent.some((call) => call.method === 'PUT')).toBe(false);
+  expect(screen.getByRole('radio', { name: validityLabels.none })).toBeChecked();
+  await waitFor(() => expect(saveButton).toHaveFocus());
+
+  fireEvent.click(saveButton);
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', {
+      name: 'Save and change dates',
+    }),
+  );
+  expect(
+    await screen.findByText('Saved. Changed the expiry date of 1 attempt'),
+  ).toBeInTheDocument();
+  expect(sent.filter((call) => call.method === 'PUT')).toHaveLength(1);
+  expect(window.location.pathname).toBe('/certifications/1');
+});
+
+test('a goal saved without a new validity is not asked about (#407)', async () => {
+  const { sent } = fakeApi([toeic], { attempts: [passedAttempt] });
+  open('/certifications/1/edit');
+  fireEvent.change(await screen.findByLabelText('Certification name'), {
+    target: { value: '토익 스피킹' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(sent.some((call) => call.method === 'PUT')).toBe(true));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test('a validity change that cannot be saved keeps the question open and says why (#407)', async () => {
+  fakeApi([toeic], { attempts: [passedAttempt], saveFails: true });
+  open('/certifications/1/edit');
+  await screen.findByLabelText('Certification name');
+  pickNoExpiry();
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Change the expiry dates?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save and change dates' }));
+  expect(await screen.findByText('A server error occurred')).toBeInTheDocument();
+  expect(dialog).toBeInTheDocument();
 });
 
 test('deleting asks first, says what goes with it, and the goal leaves the list', async () => {
