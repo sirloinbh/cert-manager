@@ -5,6 +5,8 @@ import type { AddressInfo } from 'node:net';
 import type { Pool } from 'pg';
 
 import { createApp } from '../src/app.js';
+import { operations } from '../src/openapi.js';
+import { expectResponse } from './standard/response.js';
 
 // Ports above 1023 that fetch refuses. Windows can hand these out, and then a request fails with "bad port".
 const refusedPorts = new Set([
@@ -29,6 +31,24 @@ type Call = (
   init?: { method?: string; body?: unknown; headers?: Record<string, string> },
 ) => Promise<{ status: number; data: Record<string, unknown>; headers: Headers }>;
 
+// The routes whose answer is described, with the path as a pattern; `:id` stands for one segment.
+const described = Object.entries(operations)
+  .filter(([, operation]) => operation.response)
+  .map(([route]) => {
+    const [method, path = ''] = route.split(' ');
+    return { route, method, pattern: new RegExp(`^${path.replace(/:\w+/g, '[^/]+')}$`) };
+  });
+// A fixed path (/latest) wins over one with an id.
+described.sort((a, b) => Number(a.route.includes(':')) - Number(b.route.includes(':')));
+
+/** Every success answer a test receives must match the operation table (#419). */
+function checkAnswer(method: string, path: string, status: number, data: unknown) {
+  if (status >= 300) return;
+  const plain = path.split('?')[0] ?? '';
+  const found = described.find((item) => item.method === method && item.pattern.test(plain));
+  if (found) expectResponse(operations, found.route, { status, data });
+}
+
 export async function withApi(
   pool: Pool,
   run: (call: Call) => Promise<void>,
@@ -48,11 +68,9 @@ export async function withApi(
       });
       // 204 No Content has no body.
       const text = await response.text();
-      return {
-        status: response.status,
-        data: (text ? JSON.parse(text) : {}) as Record<string, unknown>,
-        headers: response.headers,
-      };
+      const data = (text ? JSON.parse(text) : {}) as Record<string, unknown>;
+      checkAnswer(init.method ?? 'GET', path, response.status, data);
+      return { status: response.status, data, headers: response.headers };
     });
   } finally {
     await new Promise<void>((resolve, reject) =>
