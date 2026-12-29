@@ -151,7 +151,9 @@ describe('import', () => {
     };
     pick(JSON.stringify(withFiles));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText(/1 uploaded file is restored/)).toBeTruthy();
+    expect(
+      within(dialog).getByText(/1 uploaded file, restored where a course certificate has none/),
+    ).toBeTruthy();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
     expect(
       await screen.findByText(
