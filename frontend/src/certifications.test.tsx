@@ -52,6 +52,8 @@ function fakeApi(
     deleteFails?: boolean;
     latest?: LatestAttempt[];
     saveFails?: boolean;
+    /** Dashboard requests that fail for now (#405). The test empties it to let them work again. */
+    failing?: ('week' | 'latest')[];
     attempts?: ExamAttempt[];
     progress?: {
       certificationId: number;
@@ -92,7 +94,10 @@ function fakeApi(
     [
       'GET',
       '/api/exam-attempts/latest',
-      () => reply(200, { today, attempts: options.latest ?? [] }),
+      () =>
+        options.failing?.includes('latest')
+          ? reply(500, { error: 'A server error occurred' })
+          : reply(200, { today, attempts: options.latest ?? [] }),
     ],
     [
       'GET',
@@ -103,7 +108,10 @@ function fakeApi(
     [
       'GET',
       /\/api\/study-tasks\?from=.*/,
-      () => reply(200, { today, from: today, to: today, tasks: [] }),
+      () =>
+        options.failing?.includes('week')
+          ? reply(500, { error: 'A server error occurred' })
+          : reply(200, { today, from: today, to: today, tasks: [] }),
     ],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: [] })],
     ['GET', '/api/study-tasks/progress', () => reply(200, { goals: options.progress ?? [] })],
@@ -611,6 +619,27 @@ test('the summary leads with number cards that link to their detail (#290)', asy
   expect(
     within(numbers).getByRole('link', { name: /Certificates expiring soon/ }),
   ).toBeInTheDocument();
+});
+
+test('a number card whose request failed says so, and the week card loads again (#405)', async () => {
+  const failing: ('week' | 'latest')[] = ['week', 'latest'];
+  fakeApi([toeic], { failing });
+  open('/dashboard');
+  const numbers = await screen.findByRole('group', { name: 'Summary numbers' });
+  const week = within(numbers).getByRole('link', { name: /Study tasks left this week/ });
+  await waitFor(() => expect(week).toHaveTextContent('Could not load'));
+  await waitFor(() =>
+    expect(
+      within(numbers).getByRole('link', { name: /Certificates expiring soon/ }),
+    ).toHaveTextContent('Could not load'),
+  );
+  expect(within(numbers).queryByText('Loading')).not.toBeInTheDocument();
+
+  failing.length = 0;
+  fireEvent.click(within(numbers).getByRole('button', { name: /^Try again/ }));
+  await waitFor(() => expect(week).toHaveTextContent('0 of 0 tasks done'));
+  expect(within(numbers).queryByRole('button')).not.toBeInTheDocument();
+  expect(week).toHaveFocus();
 });
 
 test('the issuer field offers the issuers already used and still takes a new one', async () => {

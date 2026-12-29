@@ -270,6 +270,9 @@ test('two users keep every route family apart, import included', { skip: !url },
         '/api/course-certificates',
         '/api/search?q=Zeta',
         '/api/search?q=Action',
+        '/api/search?q=Course',
+        '/api/search?q=Stage',
+        '/api/search?q=Task',
       ]) {
         const res = await call(path, { headers: b });
         assert.equal(res.status, 200, `${path}: ${JSON.stringify(res.data)}`);
@@ -281,6 +284,10 @@ test('two users keep every route family apart, import included', { skip: !url },
       }
       const searchA = await call('/api/search?q=Zeta', { headers: a });
       assert.match(JSON.stringify(searchA.data), /Zeta Only/);
+      for (const title of ['Course A', 'Stage A', 'Task A']) {
+        const res = await call(`/api/search?q=${encodeURIComponent(title)}`, { headers: a });
+        assert.match(JSON.stringify(res.data), new RegExp(`"title":"${title}"`));
+      }
 
       // The import merges the file into the signed-in user's account only: B imports A's export and gets their
       // own copies; A's records stay one each.
