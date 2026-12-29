@@ -20,6 +20,7 @@ A tap beside a dialog, Escape, a bottom tab, Back or a reload dropped everything
 ## Verification
 
 - `vitest run` on the four form test files (`certifications`, `course-certificates`, `exam-attempts`, `study-plan`): pass. New: links, Back, a reload and Discard on the goal form; a form changed back to its start; Escape, Cancel, Keep editing and Discard on the dialogs. One older attempt test now confirms the question, because its input was not saved. Only `certifications` ran again after `back-guard.ts` was added; CI runs all of them.
+- CI found one more older test that closes a changed form without saving, in `grade-scales.test.tsx`; it confirms the question now too.
 - Browser: the built app in headless Chrome with fake API answers at 390×844 and 1440×900, 52 checks pass: menu link, back link, Back, Forward and reload on the goal form; a tap beside, Escape, Back, Cancel and Discard on the three dialogs, with focus back on the button that opened them. This check found that Chrome ignores `capture` for `popstate` on the window, which jsdom does not; `back-guard.ts` is the fix.
 - Type check, ESLint and Prettier on the change: pass. Bundle: entry 180.4 of 184 KiB, total 237.4 of 240 KiB with main merged (this change adds 0.1 and 1.5).
 - Not run here: the full suite and the e2e tests, because this PC is short of memory. CI runs them.
