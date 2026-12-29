@@ -769,3 +769,49 @@ test('the quick chips fill the exam date and the months field steps (#287)', asy
   fireEvent.click(screen.getByRole('button', { name: 'Increase target score' }));
   expect(screen.getByLabelText('Target score')).toHaveValue('1');
 });
+
+test('leaving a changed goal form asks first, by a link, Back or a reload (#412)', async () => {
+  fakeApi([toeic]);
+  open('/certifications');
+  fireEvent.click(must((await screen.findAllByRole('link', { name: 'Add goal' }))[0]));
+  const name = await screen.findByLabelText('Certification name');
+  const reload = () => {
+    const event = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  expect(reload()).toBe(false);
+  fireEvent.change(name, { target: { value: 'CKA' } });
+  expect(reload()).toBe(true);
+
+  const keepEditing = async () => {
+    const dialog = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+    await waitFor(() => expect(window.location.pathname).toBe('/certifications/new'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(name).toHaveValue('CKA');
+  };
+  fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+  await keepEditing();
+  fireEvent.click(must(screen.getAllByRole('link', { name: 'Dashboard' })[0]));
+  await keepEditing();
+  act(() => window.history.back());
+  await keepEditing();
+
+  act(() => window.history.back());
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(name).not.toBeInTheDocument());
+  expect(window.location.pathname).toBe('/certifications');
+  expect(reload()).toBe(false);
+});
+
+test('a goal form changed back to what it was closes without a question (#412)', async () => {
+  fakeApi([toeic]);
+  open('/certifications/1/edit');
+  const name = await screen.findByLabelText('Certification name');
+  fireEvent.change(name, { target: { value: 'X' } });
+  fireEvent.change(name, { target: { value: toeic.name } });
+  fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
+  expect(window.location.pathname).toBe('/certifications/1');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});

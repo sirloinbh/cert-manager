@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useState } from 'react';
+import { type FormEvent, useEffect, useId, useState } from 'react';
 
 import { ProgressBar } from '../components/progress-bar/progress-bar';
 import { SaveButton } from '../components/save-button/save-button';
@@ -7,6 +7,7 @@ import { DialogClose, DialogFooter } from '../components/ui/dialog';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Notice } from '../components/ui/notice';
+import { changed } from '../form-fields';
 import { useNotice } from '../lib/use-notice';
 import { progress, type StudyTask } from '../study-plan-data';
 import { DateField } from './plan-edits';
@@ -30,15 +31,24 @@ export function ItemForm({
   fields,
   dates,
   onSubmit,
+  onDirtyChange,
 }: {
   titleLabel: string;
   title: string;
   fields: DateField[];
   dates: Record<string, string | null>;
   onSubmit: (title: string, dates: Record<string, string | null>) => Promise<unknown>;
+  /** Tells the dialog whether the form holds input that closing would drop (#412). */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [text, setText] = useState(title);
   const [values, setValues] = useState(dates);
+  const [start] = useState({ text, values });
+  const dirty = text !== start.text || changed(values, start.values);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [pending, setPending] = useState(false);
   const notice = useNotice();
   const id = useId();

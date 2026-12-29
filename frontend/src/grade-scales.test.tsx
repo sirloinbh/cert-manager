@@ -372,6 +372,8 @@ test('a saved grade stays when the score changes, and an empty one follows the s
   change('Score', '900');
   expect(screen.getByLabelText('Grade')).toHaveValue('B1');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  // The changed score was not saved, so Cancel asks first (#412).
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
   fireEvent.click(screen.getByRole('button', { name: 'Edit attempt on Jan 10, 2026' }));

@@ -400,8 +400,9 @@ test('a save in progress keeps the dialog open, so its error is not lost', async
 
   release();
   expect(await screen.findByRole('alert')).toHaveTextContent('The server rejected it');
-  // Once the save has finished, the dialog closes normally again.
+  // Once the save has finished, the dialog closes again, after asking about the input that was not saved (#412).
   fireEvent.keyDown(screen.getByRole('dialog', { name: 'Add exam attempt' }), { key: 'Escape' });
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
@@ -618,4 +619,15 @@ test('an old failed attempt leaves a goal with its exam still ahead alone (#409)
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Saved the exam attempt')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+test('closing a changed attempt asks first, and Discard drops it (#412)', async () => {
+  const api = await openDetail();
+  fireEvent.click(await screen.findByRole('button', { name: 'Add attempt' }));
+  change('Memo', 'half typed');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const question = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(api.sent.some((item) => item.method === 'POST')).toBe(false);
 });

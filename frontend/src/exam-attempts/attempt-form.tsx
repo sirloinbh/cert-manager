@@ -1,4 +1,4 @@
-import { type FormEvent, useId, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 
 import { type Certification } from '../certification-data';
 import { SaveButton } from '../components/save-button/save-button';
@@ -18,7 +18,7 @@ import {
   outcomeLabels,
   outcomes,
 } from '../exam-attempt-data';
-import { toNumber } from '../form-fields';
+import { changed, toNumber } from '../form-fields';
 import { type GradeScale, gradesForScore } from '../grade-scale-data';
 import { formatDate } from '../lib/format';
 import { useNotice } from '../lib/use-notice';
@@ -30,6 +30,7 @@ export function AttemptForm({
   attempt,
   examDate = '',
   onSubmit,
+  onDirtyChange,
 }: {
   certification: Certification;
   gradeScale: GradeScale | undefined;
@@ -37,6 +38,8 @@ export function AttemptForm({
   /** The date a new attempt starts with. */
   examDate?: string | undefined;
   onSubmit: (input: ExamAttemptInput) => Promise<unknown>;
+  /** Tells the dialog whether the form holds input that closing would drop (#412). */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useState<FormState>({
     examDate: attempt?.examDate ?? examDate,
@@ -50,6 +53,15 @@ export function AttemptForm({
   const [expiryEdited, setExpiryEdited] = useState(attempt !== null && hasExpiry(attempt.outcome));
   // Likewise a saved grade stays. Until there is one, the grade follows the score when one level fits.
   const [gradeEdited, setGradeEdited] = useState(Boolean(attempt?.grade));
+  const [start] = useState({ form, expiryEdited, gradeEdited });
+  const dirty =
+    changed(form, start.form) ||
+    expiryEdited !== start.expiryEdited ||
+    gradeEdited !== start.gradeEdited;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const [pending, setPending] = useState(false);
   const expiryInput = useRef<HTMLInputElement>(null);
   const notice = useNotice();

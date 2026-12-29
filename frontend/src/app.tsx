@@ -1,3 +1,5 @@
+import './back-guard';
+
 import { QueryClientProvider } from '@tanstack/react-query';
 import { Award, GraduationCap, ListTodo, Milestone } from 'lucide-react';
 import { type ReactNode, Suspense, useEffect, useState } from 'react';
