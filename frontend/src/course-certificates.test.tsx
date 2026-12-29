@@ -22,6 +22,7 @@ const record = (fields: Partial<CourseCertificate> & Pick<CourseCertificate, 'id
   hours: null,
   memo: '',
   fileType: null,
+  fileVersion: null,
   ...fields,
 });
 
@@ -37,6 +38,7 @@ function fakeApi(
 ) {
   let store = [...initial];
   let nextId = Math.max(0, ...store.map((item) => item.id)) + 1;
+  let uploads = 0;
   const idOf = (path: string) => Number(/(\d+)$/.exec(path)?.[1]);
   return fakeRoutes([
     ['GET', '/api/health', () => reply(200, { ok: true, today })],
@@ -79,7 +81,11 @@ function fakeApi(
       ({ path }) => {
         if (options.fileError) return reply(503, { error: options.fileError });
         const id = idOf(path.replace('/file', ''));
-        const updated = { ...store.find((item) => item.id === id)!, fileType: 'image/png' };
+        const updated = {
+          ...store.find((item) => item.id === id)!,
+          fileType: 'image/png',
+          fileVersion: `upload-${++uploads}`,
+        };
         store = store.map((item) => (item.id === id ? updated : item));
         return reply(200, { courseCertificate: updated });
       },
@@ -106,6 +112,7 @@ function fakeApi(
           id,
           title: String(body?.['title']),
           fileType: store.find((item) => item.id === id)?.fileType ?? null,
+          fileVersion: store.find((item) => item.id === id)?.fileVersion ?? null,
         });
         store = store.map((item) => (item.id === id ? updated : item));
         return reply(200, { courseCertificate: updated });
@@ -285,14 +292,20 @@ const picture = (type = 'image/png', size = 10) =>
 
 test('an uploaded image shows as a preview and a PDF as a link', async () => {
   fakeApi([
-    record({ id: 2, title: 'With image', fileType: 'image/jpeg', completedOn: '2026-02-01' }),
-    record({ id: 1, title: 'With pdf', fileType: 'application/pdf' }),
+    record({
+      id: 2,
+      title: 'With image',
+      fileType: 'image/jpeg',
+      fileVersion: 'a1',
+      completedOn: '2026-02-01',
+    }),
+    record({ id: 1, title: 'With pdf', fileType: 'application/pdf', fileVersion: 'b2' }),
   ]);
   open();
   const image = await screen.findByRole('img', { name: 'Certificate of With image' });
-  expect(image).toHaveAttribute('src', '/api/course-certificates/2/file');
+  expect(image).toHaveAttribute('src', '/api/course-certificates/2/file?v=a1');
   const pdf = screen.getByRole('link', { name: /View PDF/ });
-  expect(pdf).toHaveAttribute('href', '/api/course-certificates/1/file');
+  expect(pdf).toHaveAttribute('href', '/api/course-certificates/1/file?v=b2');
   expect(screen.getAllByRole('img')).toHaveLength(1);
 });
 
@@ -313,6 +326,25 @@ test('a file chosen on a new certificate is uploaded after it is saved and shows
   expect(
     sent.filter((call) => call.method !== 'GET').map((call) => `${call.method} ${call.path}`),
   ).toEqual(['POST /api/course-certificates', 'PUT /api/course-certificates/1/file']);
+});
+
+test('a replaced image gets a new address, so the card shows the new one (#400)', async () => {
+  fakeApi([record({ id: 1, title: 'Has file', fileType: 'image/png', fileVersion: 'old' })]);
+  open();
+  const image = await screen.findByRole('img', { name: 'Certificate of Has file' });
+  expect(image).toHaveAttribute('src', '/api/course-certificates/1/file?v=old');
+  fireEvent.click(screen.getByRole('button', { name: 'Edit Has file' }));
+  const dialog = await screen.findByRole('dialog');
+  fireEvent.change(within(dialog).getByLabelText('Certificate file'), {
+    target: { files: [picture()] },
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  await waitFor(() =>
+    expect(screen.getByRole('img', { name: 'Certificate of Has file' })).toHaveAttribute(
+      'src',
+      '/api/course-certificates/1/file?v=upload-1',
+    ),
+  );
 });
 
 test('a file of another type or over 5 MB is refused before anything is sent', async () => {

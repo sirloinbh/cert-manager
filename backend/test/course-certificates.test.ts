@@ -29,6 +29,7 @@ const row = {
   hours: 20,
   memo: '',
   fileType: null,
+  fileVersion: null,
 };
 const path = '/api/course-certificates';
 const valid = { title: 'Docker Mastery', completedOn: '2027-02-01' };
@@ -175,6 +176,57 @@ test('a PNG, JPEG or PDF is stored, the record answers its type, and the old fil
       assert.equal(download.headers.get('content-type'), 'application/pdf');
       assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
       assert.deepEqual(Buffer.from(await download.arrayBuffer()), pdf);
+    },
+  );
+});
+
+test('an unchanged file answers 304 without reading storage, a replaced one is sent again (#400)', async () => {
+  let current = { fileKey: 'k1', fileVersion: 'aaaa' };
+  await withFiles(
+    () => ({ rows: [current] }),
+    async (base, storage) => {
+      await storage.put('k1', png, 'image/png');
+      await storage.put('k2', jpeg, 'image/jpeg');
+      let reads = 0;
+      const get = storage.get.bind(storage);
+      storage.get = (key) => {
+        reads += 1;
+        return get(key);
+      };
+      // As a browser revalidates; without the second header Node's fetch adds no-cache.
+      const load = (version?: string) =>
+        fetch(`${base}${path}/3/file`, {
+          headers: version ? { 'if-none-match': version, 'cache-control': 'max-age=0' } : {},
+        });
+      const first = await load();
+      assert.equal(first.headers.get('etag'), '"aaaa"');
+      assert.equal(reads, 1);
+
+      const again = await load('"aaaa"');
+      assert.equal(again.status, 304);
+      assert.equal(again.headers.get('cache-control'), 'private, max-age=0, must-revalidate');
+      assert.equal(reads, 1, 'a 304 does not read storage');
+
+      current = { fileKey: 'k2', fileVersion: 'bbbb' };
+      const replaced = await load('"aaaa"');
+      assert.equal(replaced.status, 200);
+      assert.equal(replaced.headers.get('etag'), '"bbbb"');
+      assert.deepEqual(Buffer.from(await replaced.arrayBuffer()), jpeg);
+    },
+  );
+});
+
+test('an answer without the file does not carry its version (#400)', async () => {
+  await withFiles(
+    () => ({ rows: [{ fileKey: 'gone', fileVersion: 'aaaa' }] }),
+    async (base, storage) => {
+      const missing = await fetch(`${base}${path}/3/file`);
+      assert.equal(missing.status, 404);
+      assert.notEqual(missing.headers.get('etag'), '"aaaa"');
+      storage.get = () => Promise.reject(new Error('storage is down'));
+      const failed = await fetch(`${base}${path}/3/file`);
+      assert.equal(failed.status, 500);
+      assert.notEqual(failed.headers.get('etag'), '"aaaa"');
     },
   );
 });
