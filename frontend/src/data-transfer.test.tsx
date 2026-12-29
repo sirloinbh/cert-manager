@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { DataExport, DataImport } from './data-transfer';
+import { exportApi, importApi } from './data-transfer-data';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { must } from './test/must';
 
@@ -50,6 +51,23 @@ describe('export', () => {
     expect(await screen.findByText('Server error')).toBeTruthy();
     expect(downloaded).toHaveLength(0);
   });
+});
+
+// #391 A big backup takes longer than the 30 seconds every other request gets.
+test.each([
+  ['export', () => exportApi.read()],
+  ['import', () => importApi.merge({ version: 2, tables: {} })],
+])('the %s request is not cancelled while the server is still working', (_name, send) => {
+  vi.useFakeTimers();
+  try {
+    const fetched = vi.fn((_path: string, _init: RequestInit) => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetched);
+    void send();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(must(must(fetched.mock.calls[0])[1].signal).aborted).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test('there is one CSV link for each included table', () => {

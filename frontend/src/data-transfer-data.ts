@@ -33,8 +33,13 @@ export type ImportResult = Record<(typeof exportTables)[number]['name'], TableRe
 };
 
 export const importApi = {
+  /** No client timeout (#391): a big backup takes minutes, and the server keeps going after the browser gives up. */
   merge: (file: unknown) =>
-    requestJson<{ result: ImportResult }>(importPath, { method: 'POST', body: file }),
+    requestJson<{ result: ImportResult }>(importPath, {
+      method: 'POST',
+      body: file,
+      timeoutMs: 0,
+    }),
 };
 
 /** How many rows a file holds in the included tables; 0 when it is not an export file at all. */
