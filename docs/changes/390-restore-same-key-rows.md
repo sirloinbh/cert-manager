@@ -25,8 +25,9 @@ The natural keys of [#211](211-import-data.md) stay. What changes is that rows n
 ## Verification
 
 - Backend typecheck and ESLint on the changed files: pass. `backend/test/data-transfer-import.test.ts` (fake pool): 20 passed.
-- DB integration tests, including the new ones: not run locally (PostgreSQL is stopped on this PC and memory is short), so CI runs them. The full `npm run check` was left to CI for the same reason.
+- DB integration tests: not run locally (PostgreSQL is stopped on this PC and memory is short). In CI on PR #423, `npm run check` passed with 179 backend tests, 0 skipped, including the 3 new ones.
 
 ## Limits
 
-Rows a past import already dropped are not recovered by themselves; importing the same backup file again now adds them.
+- Rows a past import already dropped come back when the same backup file is imported again. If that import had merged two twin stages (or goals), it put the children of both under one of them; the new import adds the missing twin with its own children, and the copies under the first one stay until they are deleted by hand.
+- Twins with the same creation time can only be told apart by their order.
