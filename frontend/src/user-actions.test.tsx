@@ -57,10 +57,20 @@ function fakeApi(
     completeHold?: Promise<unknown>;
     /** The alert was removed elsewhere: completing it is a 404 and it is gone from the list. */
     completeGone?: boolean;
+    undoFails?: boolean;
+    /** Refuses this many saves (add or edit), then accepts them. */
+    saveFailures?: number;
+    deleteFails?: boolean;
   } = {},
 ) {
   let actions = options.actions ?? [];
   let listed = 0;
+  let refused = 0;
+  const one = /\/api\/user-actions\/(\d+)$/;
+  const refuse = () => {
+    refused += 1;
+    return refused <= (options.saveFailures ?? 0);
+  };
   const completion = /\/api\/user-actions\/(\d+)\/completion/;
   const empty = { today, certifications: [], attempts: [], tasks: [] };
 
@@ -93,8 +103,14 @@ function fakeApi(
     [
       'PUT',
       completion,
-      async ({ path }) => {
+      async ({ path, body }) => {
         const id = Number(completion.exec(path)?.[1]);
+        if ((body as { completed: boolean }).completed === false) {
+          if (options.undoFails) return reply(500, { error: 'Undo server error' });
+          const back = must((options.actions ?? []).find((item) => item.id === id));
+          actions = [...actions, back];
+          return reply(200, { action: back });
+        }
         await options.completeHold;
         if (options.completeGone) {
           actions = actions.filter((item) => item.id !== id);
@@ -104,6 +120,38 @@ function fakeApi(
         const done = actions.find((item) => item.id === id);
         actions = actions.filter((item) => item.id !== id);
         return reply(200, { action: { ...done, completedAt: '2027-03-08T00:00:00Z' } });
+      },
+    ],
+    [
+      'POST',
+      '/api/user-actions',
+      ({ body }) => {
+        if (refuse()) return reply(500, { error: 'Save server error' });
+        const saved = action({ ...(body as Pick<UserAction, 'title'>), id: 50 });
+        actions = [...actions, saved];
+        return reply(201, { action: saved });
+      },
+    ],
+    [
+      'PUT',
+      one,
+      ({ path, body }) => {
+        if (refuse()) return reply(500, { error: 'Save server error' });
+        const saved = action({
+          ...(body as Pick<UserAction, 'title'>),
+          id: Number(one.exec(path)?.[1]),
+        });
+        actions = actions.map((item) => (item.id === saved.id ? saved : item));
+        return reply(200, { action: saved });
+      },
+    ],
+    [
+      'DELETE',
+      one,
+      ({ path }) => {
+        if (options.deleteFails) return reply(500, { error: 'Delete server error' });
+        actions = actions.filter((item) => item.id !== Number(one.exec(path)?.[1]));
+        return reply(204);
       },
     ],
     // The overview behind the bell: nothing else is of interest in these tests.
@@ -362,4 +410,111 @@ test('one completion at a time: other rows wait too', async () => {
   release();
   await waitFor(() => expect(within(panel).queryByText('기한 확인')).not.toBeInTheDocument());
   expect(api.sent.filter((item) => item.path.endsWith('/completion'))).toHaveLength(1);
+});
+
+const fill = (form: HTMLElement, label: string, value: string) =>
+  fireEvent.change(within(form).getByLabelText(label), { target: { value } });
+
+test('a completion can be undone from its toast', async () => {
+  const api = openApp({ actions: [open] });
+  const panel = await openPanel('1 manual task alert');
+  fireEvent.click(within(panel).getByRole('button', { name: "Complete '기한 확인'" }));
+  await within(panel).findByText('No manual tasks right now.');
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await within(panel).findByText('기한 확인')).toBeInTheDocument();
+  expect(
+    api.sent.filter((item) => item.path.endsWith('/completion')).map((item) => item.body),
+  ).toEqual([{ completed: true }, { completed: false }]);
+});
+
+test('a failed undo says why', async () => {
+  openApp({ actions: [open], undoFails: true });
+  const panel = await openPanel('1 manual task alert');
+  fireEvent.click(within(panel).getByRole('button', { name: "Complete '기한 확인'" }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+  expect(await screen.findByText('Undo server error')).toBeInTheDocument();
+  expect(within(panel).queryByText('기한 확인')).not.toBeInTheDocument();
+});
+
+test('a task is added from the panel, and a retry after a failure sends the same key', async () => {
+  const api = openApp({ saveFailures: 1 });
+  const panel = await openPanel('Manual task alerts');
+  fireEvent.click(await within(panel).findByRole('button', { name: 'Add manual task' }));
+  const form = await screen.findByRole('dialog', { name: 'Add manual task' });
+  expect(within(form).getByLabelText('Remind from')).toHaveValue(today);
+  fill(form, 'Task', 'Register for the exam');
+  fill(form, 'Note', 'Bring the ID card');
+  fill(form, 'Link', 'https://example.com/');
+  fill(form, 'Due date (optional)', '2027-03-20');
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  expect(await within(form).findByText('Save server error')).toBeInTheDocument();
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  expect(await within(panel).findByText('Register for the exam')).toBeInTheDocument();
+  await waitFor(() => expect(form).not.toBeInTheDocument());
+
+  const posts = api.sent.filter((item) => item.method === 'POST');
+  expect(posts).toHaveLength(2);
+  expect(posts[1]?.body).toEqual({
+    title: 'Register for the exam',
+    note: 'Bring the ID card',
+    linkUrl: 'https://example.com/',
+    remindFrom: today,
+    dueDate: '2027-03-20',
+  });
+  // The panel was open, so the first task is not announced as news.
+  expect(screen.queryByText(/You have \d+ manual task/)).not.toBeInTheDocument();
+});
+
+test('a task whose reminder day is still to come is under Later and not counted', async () => {
+  openApp({ actions: [open, action({ id: 4, title: 'Next exam', remindFrom: '2027-04-01' })] });
+  const panel = await openPanel('1 manual task alert');
+  expect(within(panel).getByRole('heading', { name: 'Later' })).toBeInTheDocument();
+  const row = must(within(panel).getAllByRole('listitem')[1]);
+  expect(row).toHaveTextContent('Next exam');
+  expect(row).toHaveTextContent('Reminder from Apr 1, 2027');
+});
+
+test('a task is edited, and clearing the due date sends none', async () => {
+  const api = openApp({ actions: [register] });
+  const panel = await openPanel('1 manual task alert');
+  fireEvent.click(within(panel).getByRole('button', { name: "Edit '실기 1회 접수'" }));
+  const form = await screen.findByRole('dialog', { name: 'Edit manual task' });
+  expect(within(form).getByLabelText('Due date (optional)')).toHaveValue('2027-03-22');
+  fill(form, 'Task', 'Register, round 1');
+  fill(form, 'Due date (optional)', '');
+  fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+  expect(await within(panel).findByText('Register, round 1')).toBeInTheDocument();
+  expect(within(panel).queryByText('실기 1회 접수')).not.toBeInTheDocument();
+  expect(api.sent.find((item) => item.method === 'PUT')).toMatchObject({
+    path: '/api/user-actions/1',
+    body: { title: 'Register, round 1', remindFrom: '2027-03-01', dueDate: null },
+  });
+  await waitFor(() =>
+    expect(within(panel).getByRole('button', { name: "Edit 'Register, round 1'" })).toHaveFocus(),
+  );
+});
+
+test('a task is deleted after a confirmation, and focus goes to the title', async () => {
+  const api = openApp({ actions: [register, open] });
+  const panel = await openPanel('2 manual task alerts');
+  fireEvent.click(within(panel).getByRole('button', { name: "Delete '기한 확인'" }));
+  const confirm = await screen.findByRole('dialog', { name: "Delete '기한 확인'?" });
+  expect(api.sent.some((item) => item.method === 'DELETE')).toBe(false);
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+  await waitFor(() => expect(within(panel).queryByText('기한 확인')).not.toBeInTheDocument());
+  expect(api.sent.find((item) => item.method === 'DELETE')?.path).toBe('/api/user-actions/3');
+  await waitFor(() =>
+    expect(within(panel).getByRole('heading', { name: 'Manual tasks' })).toHaveFocus(),
+  );
+});
+
+test('a failed delete keeps the task and says why', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  openApp({ actions: [open], deleteFails: true });
+  const panel = await openPanel('1 manual task alert');
+  fireEvent.click(within(panel).getByRole('button', { name: "Delete '기한 확인'" }));
+  const confirm = await screen.findByRole('dialog', { name: "Delete '기한 확인'?" });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete' }));
+  expect(await screen.findByText('Delete server error')).toBeInTheDocument();
+  expect(within(panel).getByText('기한 확인')).toBeInTheDocument();
 });

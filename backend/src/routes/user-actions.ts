@@ -63,12 +63,13 @@ const columns = (today: string) => `id, title, note, link_url AS "linkUrl",
 const notFoundMessage = 'Custom task not found';
 
 export function registerUserActionRoutes(app: Express, pool: Pool, today: () => string) {
-  // What needs attention now: not done and past its reminder day, the nearest deadline first.
+  // Everything not done, the nearest deadline first. Tasks whose reminder day is still to come are included so that
+  // the panel can show and change them (#411); the client raises an alert only from `remindFrom` on.
   app.get('/api/user-actions', async (_req, res) => {
     const current = today();
     const { rows } = await pool.query<ActionRow>(
       `SELECT ${columns('$1')} FROM user_actions
-       WHERE completed_at IS NULL AND remind_from <= $1::date
+       WHERE completed_at IS NULL
        ORDER BY due_date ASC NULLS LAST, remind_from, id`,
       [current],
     );
@@ -84,6 +85,20 @@ export function registerUserActionRoutes(app: Express, pool: Pool, today: () => 
       [input.title, input.note, input.linkUrl, input.remindFrom, input.dueDate, today()],
     );
     res.status(201).json({ action: rows[0] });
+  });
+
+  app.put('/api/user-actions/:id', async (req, res) => {
+    const id = parseId(req.params.id, 'custom task');
+    const input = actionInput.parse(body(req.body));
+    const { rows } = await pool.query<ActionRow>(
+      `UPDATE user_actions
+       SET title = $2, note = $3, link_url = $4, remind_from = $5, due_date = $6, updated_at = now()
+       WHERE id = $1
+       RETURNING ${columns('$7')}`,
+      [id, input.title, input.note, input.linkUrl, input.remindFrom, input.dueDate, today()],
+    );
+    if (!rows[0]) throw new HttpError(404, notFoundMessage);
+    res.json({ action: rows[0] });
   });
 
   // Marking it done again keeps the first time; undoing clears it.

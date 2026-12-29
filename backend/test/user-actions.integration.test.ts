@@ -16,7 +16,7 @@ type Action = {
 
 // Requires a dedicated test DB with database/migrations applied. Skipped (not passed) without it.
 test(
-  'alerts appear from their reminder day, nearest deadline first, until they are done',
+  'open tasks are listed nearest deadline first, and can be edited, completed, reopened and deleted',
   { skip: !url },
   async (t) => {
     const pool = new Pool({ connectionString: url });
@@ -48,8 +48,8 @@ test(
       const { data } = await call('/api/user-actions');
       assert.deepEqual(
         mine(data).map((action) => action.title),
-        ['#60 가까운 마감', '#60 나중 마감', '#60 마감 없음'],
-        'not yet its reminder day, and no deadline goes last',
+        ['#60 가까운 마감', '#60 내일부터', '#60 나중 마감', '#60 마감 없음'],
+        'a task whose reminder day is still to come is listed too, and no deadline goes last',
       );
       assert.equal(mine(data)[0]?.daysUntilDue, 2);
     });
@@ -57,6 +57,16 @@ test(
     await on('2027-03-08', async (call) => {
       const first = await call('/api/user-actions');
       assert.ok(mine(first.data).some((action) => action.title === '#60 내일부터'));
+
+      const later = mine(first.data).find((action) => action.title === '#60 나중 마감');
+      const edited = await call(`/api/user-actions/${later?.id}`, {
+        method: 'PUT',
+        body: { title: '#411 Edited', remindFrom: '2027-03-05', dueDate: '2027-03-10' },
+      });
+      assert.equal(edited.status, 200, JSON.stringify(edited.data));
+      const afterEdit = mine((await call('/api/user-actions')).data);
+      assert.equal(afterEdit.find((action) => action.id === later?.id)?.title, '#411 Edited');
+      assert.equal(afterEdit.find((action) => action.id === later?.id)?.daysUntilDue, 2);
 
       const target = mine(first.data).find((action) => action.title === '#60 가까운 마감');
       const done = await call(`/api/user-actions/${target?.id}/completion`, {

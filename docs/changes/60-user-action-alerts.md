@@ -82,5 +82,5 @@ The timing of the toast assertion in the "no alerts" test was left in the 1st ro
 ## Limits
 
 - It is visible only when you open the app. If the app is off, it cannot notify you.
-- You cannot add alerts or edit dates on the screen. When the 2027 announcement comes out and you fix the dates, you need the API or new work.
+- (Solved in [#411](411-manage-manual-tasks.md)) You cannot add alerts or edit dates on the screen. When the 2027 announcement comes out and you fix the dates, you need the API or new work.
 - The registration deadlines of the alerts are tentative values carried over from the 2026 schedule.

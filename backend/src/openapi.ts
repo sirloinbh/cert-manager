@@ -188,7 +188,7 @@ const routes: Record<string, Operation> = {
   },
 
   'GET /api/user-actions': {
-    summary: 'List the custom tasks shown as alerts',
+    summary: 'List the open custom tasks, including those whose reminder day is still to come',
     status: [200],
   },
   'POST /api/user-actions': {
@@ -196,6 +196,11 @@ const routes: Record<string, Operation> = {
       'Add a custom task; the due date must not be before the reminder start date and a link must be http or https',
     body: ['UserAction', actionInput],
     status: [201, 400],
+  },
+  'PUT /api/user-actions/:id': {
+    summary: 'Replace a custom task; the same rules as adding one apply',
+    body: ['UserAction', actionInput],
+    status: [200, 400, 404],
   },
   'PUT /api/user-actions/:id/completion': {
     summary: 'Mark a custom task completed or open again',
