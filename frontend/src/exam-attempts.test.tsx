@@ -419,6 +419,7 @@ test('focus moves to the heading when the opening button is gone after the first
   await openDetail();
   fireEvent.click(await screen.findByRole('button', { name: 'Add attempt' }));
   change('Exam date', '2026-03-15');
+  change('Outcome', 'scored');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   await screen.findByText('Mar 15, 2026');
   await waitFor(() =>
@@ -430,6 +431,7 @@ test('the list stays on screen with the reason when reloading it fails', async (
   await openDetail({ attempts: [attempt({ id: 1, score: 800 })], reloadFails: true });
   fireEvent.click(await screen.findByRole('button', { name: 'Add attempt' }));
   change('Exam date', '2026-05-05');
+  change('Outcome', 'scored');
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Could not reload')).toBeInTheDocument();
   // The saved record shows anyway, newest first.
@@ -537,4 +539,83 @@ test('the validity bar fills with the days gone, and the expiry state stays in w
   expect(
     within(card).getByText('Expiring soon', { selector: '[data-slot="badge"]' }),
   ).toBeInTheDocument();
+});
+
+// #409 The exam date has passed while the goal is still being prepared for.
+const overdue: Certification = { ...toeic, targetExamDate: '2026-10-25', daysUntilExam: -5 };
+
+test('Today asks for the result of a past exam and opens the attempt form on that date (#409)', async () => {
+  fakeApi({ goal: overdue, attempts: [attempt({ id: 1, examDate: '2026-03-15' })] });
+  render(<App />);
+  expect(await screen.findByText('Exam date passed: record the result')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('link', { name: 'Record the result of 토익' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Add exam attempt' });
+  expect(within(dialog).getByLabelText('Exam date')).toHaveValue('2026-10-25');
+  // A reload or Back must not open the form again.
+  await waitFor(() => expect(window.location.search).toBe(''));
+
+  // The new page's dialog keeps the focus, and closing it leaves the focus in the section.
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Exam attempts' })).toHaveFocus());
+
+  // The date is only for the exam that was asked about, not for any other attempt.
+  fireEvent.click(screen.getByRole('button', { name: 'Add attempt' }));
+  expect(within(await screen.findByRole('dialog')).getByLabelText('Exam date')).toHaveValue('');
+});
+
+test.each([
+  ['an attempt on the exam date', overdue, [attempt({ id: 1, examDate: '2026-10-25' })]],
+  ['a goal already taken', { ...overdue, status: 'taken' as const }, []],
+  ['an exam that is today', { ...overdue, targetExamDate: today, daysUntilExam: 0 }, []],
+])('Today does not ask for a result with %s (#409)', async (_name, goal, attempts) => {
+  const api = fakeApi({ goal, attempts });
+  render(<App />);
+  await waitFor(() =>
+    expect(api.sent.some((call) => call.path === '/api/certifications')).toBe(true),
+  );
+  expect(await screen.findByText(/No tasks for today/)).toBeInTheDocument();
+  if (attempts.length > 0)
+    await waitFor(() =>
+      expect(api.sent.some((call) => call.path.endsWith('/attempts'))).toBe(true),
+    );
+  expect(screen.queryByText('Exam date passed: record the result')).not.toBeInTheDocument();
+});
+
+test('the summary tells a past exam date from none (#409)', async () => {
+  fakeApi({ goal: overdue });
+  window.history.pushState({}, '', '/dashboard');
+  render(<App />);
+  expect(await screen.findByText('No upcoming exam')).toBeInTheDocument();
+  expect(screen.queryByText('No exam date set')).not.toBeInTheDocument();
+});
+
+test.each([
+  ['waiting', 'Taken', 'taken'],
+  ['failed', 'Failed', 'failed'],
+])('a saved %s attempt offers the goal status %s (#409)', async (outcome, label, status) => {
+  const api = await openDetail({ goal: overdue });
+  fireEvent.click(await screen.findByRole('button', { name: 'Add attempt' }));
+  change('Exam date', '2026-10-25');
+  change('Outcome', outcome);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  const dialog = await screen.findByRole('dialog', {
+    name: `Change the goal status to ${label}?`,
+  });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Change' }));
+  expect(await screen.findByText(`Goal status changed to ${label}`)).toBeInTheDocument();
+  expect(api.sent.find((item) => item.method === 'PATCH')).toMatchObject({
+    path: '/api/certifications/1/status',
+    body: { status },
+  });
+});
+
+test('an old failed attempt leaves a goal with its exam still ahead alone (#409)', async () => {
+  await openDetail({ goal: { ...toeic, targetExamDate: '2026-12-13', daysUntilExam: 44 } });
+  fireEvent.click(await screen.findByRole('button', { name: 'Add attempt' }));
+  change('Exam date', '2026-03-15');
+  change('Outcome', 'failed');
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Saved the exam attempt')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });

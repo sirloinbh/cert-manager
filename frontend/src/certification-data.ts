@@ -96,7 +96,7 @@ export function groupByCategory(list: Certification[]) {
 }
 
 // Goals still heading for the exam; taken, passed and failed ones have had theirs.
-const preparing: Status[] = ['planned', 'studying', 'registered'];
+export const preparing: readonly Status[] = ['planned', 'studying', 'registered'];
 
 export const certificationViews = [
   { value: 'to-earn', label: 'To earn' },
@@ -135,6 +135,18 @@ export function upcomingExams(list: Certification[], limit = 3) {
     .sort((a, b) => (a.daysUntilExam ?? 0) - (b.daysUntilExam ?? 0) || a.id - b.id)
     .slice(0, limit);
 }
+
+/** Goals still being prepared for although their exam date has passed, the longest ago first (#409). */
+export const pastExams = (list: Certification[]) =>
+  list
+    .filter(
+      (item): item is Certification & { targetExamDate: string } =>
+        preparing.includes(item.status) &&
+        item.targetExamDate !== null &&
+        item.daysUntilExam !== null &&
+        item.daysUntilExam < 0,
+    )
+    .sort((a, b) => a.targetExamDate.localeCompare(b.targetExamDate) || a.id - b.id);
 
 const base = '/api/certifications';
 

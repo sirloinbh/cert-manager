@@ -6,6 +6,8 @@ import {
   type Certification,
   certificationApi,
   type CertificationPaths,
+  type Status,
+  statusLabels,
   validityText,
 } from '../certification-data';
 import { ErrorState } from '../components/error-state/error-state';
@@ -45,7 +47,7 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
   const { scales, failed: scalesFailed } = useGradeScales();
   const navigate = useNavigate();
   const setStatus = useWrite(
-    (input: { id: number }) => certificationApi.setStatus(input.id, 'passed'),
+    (input: { id: number; status: Status }) => certificationApi.setStatus(input.id, input.status),
     { invalidate: [queryKeys.goals, queryKeys.tasks, queryKeys.latestAttempts] },
   );
   const removeGoal = useWrite((id: number) => certificationApi.remove(id), {
@@ -84,12 +86,12 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
 
   const item = changed?.id === loaded.data.certification.id ? changed : loaded.data.certification;
   const gradeScale = scales.find((scale) => scale.key === item.gradeScale);
-  const markPassed = async () => {
+  const changeStatus = async (status: Status) => {
     try {
       // Status only: a full PUT would overwrite edits made in another tab.
-      const { certification } = await setStatus.mutateAsync({ id: item.id });
+      const { certification } = await setStatus.mutateAsync({ id: item.id, status });
       setChanged(certification);
-      toast.success('Goal status changed to Passed');
+      toast.success(`Goal status changed to ${statusLabels[status]}`);
     } catch (error) {
       // The open dialog covers the page, so the reason goes in a toast above it.
       toast.error(errorText(error, 'Could not change the goal status'));
@@ -202,7 +204,7 @@ export function CertificationDetail({ paths }: { paths: CertificationPaths }) {
         key={item.id}
         certification={item}
         gradeScale={gradeScale}
-        onMarkPassed={markPassed}
+        onSetStatus={changeStatus}
       />
       <StudyPlan key={`plan-${item.id}`} certification={item} onPlanChange={setStages} />
     </section>
