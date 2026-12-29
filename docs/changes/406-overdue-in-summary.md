@@ -13,6 +13,7 @@ The home screen's `today_summary` ([#296](296-today-summary.md)) counted only ta
 - `backend/test/today-summary.integration.test.ts`: one overdue task in the database, on its own day, and after it is done.
 
 ## Verification
+
 - `today-summary.test.ts`: 4 passed. `today-summary.integration.test.ts` was skipped here because the local PostgreSQL is stopped; it runs in CI with the rest of the suite.
 - ESLint, Prettier and the backend type check on the change: pass.
 - No browser check: no screen of this app changes.
