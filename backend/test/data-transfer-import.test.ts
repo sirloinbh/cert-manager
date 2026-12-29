@@ -141,6 +141,8 @@ test('a valid file is written in one transaction, parents before children', asyn
   });
   const texts = queries.map((query) => query.text.trim());
   assert.equal(texts[0], 'BEGIN');
+  // #391 Nothing is read before the lock, so a second import sees the rows of the first.
+  assert.match(texts[1]!, /pg_advisory_xact_lock/);
   assert.equal(texts.at(-1), 'COMMIT');
   const order = ['INTO certifications', 'INTO study_stages', 'INTO study_tasks'].map((part) =>
     texts.findIndex((text) => text.includes(part)),
