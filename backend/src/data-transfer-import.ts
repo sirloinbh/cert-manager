@@ -6,6 +6,7 @@ import { onlyRow } from './data/rows.js';
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
+import { logStorageError } from './storage-log.js';
 import { currentIsOwner, currentUserId } from './user-scope.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
@@ -334,7 +335,8 @@ export async function mergeImport(
               [id, key, item.fileType],
             );
             result.files.restored += 1;
-          } catch {
+          } catch (error) {
+            logStorageError('storage_write_failed', key, error);
             failed('The file could not be saved to storage');
           }
         }

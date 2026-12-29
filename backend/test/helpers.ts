@@ -1,6 +1,8 @@
+import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { TestContext } from 'node:test';
 
 import type { Pool } from 'pg';
 
@@ -59,4 +61,19 @@ export async function withApi(
       server.close((error) => (error ? reject(error) : resolve())),
     );
   }
+}
+
+/** Collects the storage error lines (#393) logged until the test ends. `time` is checked and left out. */
+export function storageErrors(t: TestContext) {
+  const logged = t.mock.method(console, 'error', () => undefined);
+  return () =>
+    logged.mock.calls
+      .map((call) => String(call.arguments[0]))
+      .filter((line) => line.includes('"event":"storage_'))
+      .map((line) => {
+        assert.ok(line.includes('"level":"error"') && !line.includes('\n'), 'one line, as counted');
+        const { time, ...rest } = JSON.parse(line) as Record<string, unknown>;
+        assert.ok(!Number.isNaN(Date.parse(String(time))));
+        return rest;
+      });
 }

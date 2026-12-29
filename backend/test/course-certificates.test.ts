@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { Pool } from 'pg';
 
 import { memoryStorage } from '../src/storage.js';
-import { withApi } from './helpers.js';
+import { storageErrors, withApi } from './helpers.js';
 
 type Query = { text: string; values: unknown[] };
 
@@ -113,6 +113,24 @@ test('a delete answers 204', async () => {
   await withApi(pool, async (call) => {
     assert.equal((await call(`${path}/3`, { method: 'DELETE' })).status, 204);
   });
+});
+
+test('a file that a delete leaves behind is logged, and the delete still answers 204 (#393)', async (t) => {
+  const lines = storageErrors(t);
+  const storage = memoryStorage();
+  storage.delete = () => Promise.reject(new Error('AccessDenied'));
+  const { pool } = fakePool(() => ({ rows: [{ fileKey: 'k1' }], rowCount: 1 }));
+  await withApi(
+    pool,
+    async (call) => {
+      assert.equal((await call(`${path}/3`, { method: 'DELETE' })).status, 204);
+    },
+    { storage },
+  );
+  assert.deepEqual(
+    lines().map((line) => [line['event'], line['key'], line['message']]),
+    [['storage_delete_failed', 'k1', 'AccessDenied']],
+  );
 });
 
 // #238 Files.

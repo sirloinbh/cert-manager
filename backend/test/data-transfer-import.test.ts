@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { Pool } from 'pg';
 
-import { withApi } from './helpers.js';
+import { storageErrors, withApi } from './helpers.js';
 
 type Query = { text: string; values?: unknown[] | undefined };
 
@@ -372,4 +372,54 @@ test('a failed import removes the files it already stored', async () => {
     { storage },
   );
   assert.deepEqual(storage.keys(), []);
+});
+
+test('a file that storage refuses is reported and logged (#393)', async (t) => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  storage.put = () => Promise.reject(new Error('AccessDenied'));
+  const lines = storageErrors(t);
+  const { pool } = fakePool();
+  await withApi(
+    pool,
+    async (call) => {
+      const { status, data } = await call(path, {
+        method: 'POST',
+        body: file({ courseCertificates: [withFile] }, { version: 2 }),
+      });
+      assert.equal(status, 200, JSON.stringify(data));
+      assert.deepEqual((data['result'] as { files: unknown }).files, {
+        restored: 0,
+        failed: [{ title: course.title, reason: 'The file could not be saved to storage' }],
+      });
+    },
+    { storage },
+  );
+  assert.equal(lines().length, 1);
+  assert.equal(lines()[0]?.['event'], 'storage_write_failed');
+  assert.equal(lines()[0]?.['message'], 'AccessDenied');
+  assert.match(String(lines()[0]?.['key']), /^course-certificates\/\d+\//);
+});
+
+test('a file a failed import cannot remove again is logged, and the import error stays (#393)', async (t) => {
+  const { memoryStorage } = await import('../src/storage.js');
+  const storage = memoryStorage();
+  storage.delete = () => Promise.reject(new Error('AccessDenied'));
+  const lines = storageErrors(t);
+  const { pool } = fakePool({ fail: 'count(*)' });
+  await withApi(
+    pool,
+    async (call) => {
+      const { status } = await call(path, {
+        method: 'POST',
+        body: file({ courseCertificates: [withFile] }, { version: 2, level: emptyLevel }),
+      });
+      assert.equal(status, 500);
+    },
+    { storage },
+  );
+  assert.deepEqual(
+    lines().map((line) => [line['event'], line['key']]),
+    [['storage_delete_failed', storage.keys()[0]]],
+  );
 });

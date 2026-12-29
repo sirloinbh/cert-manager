@@ -17,6 +17,7 @@ import {
 import { checkUpload } from '../standard/files.js';
 import { HttpError, parseId } from '../standard/http.js';
 import type { ObjectStorage } from '../storage.js';
+import { logLeftover } from '../storage-log.js';
 import { body, calendarDate, shortText } from '../validation.js';
 
 // Completion certificates of online courses (#236). Columns: docs/design/scope-and-data-model.md section 5.
@@ -108,7 +109,8 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
     const deleted = await deleteCourseCertificate(pool, id);
     if (!deleted) throw new HttpError(404, notFound);
     // The record is gone either way; a file that could not be removed is logged, not an error for the owner.
-    if (deleted.fileKey && storage) await storage.delete(deleted.fileKey).catch(logLeftover);
+    if (deleted.fileKey && storage)
+      await storage.delete(deleted.fileKey).catch(logLeftover(deleted.fileKey));
     res.status(204).end();
   });
 
@@ -132,11 +134,12 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
       const courseCertificate = await setFile(pool, id, key, type);
       if (!courseCertificate) {
         // Deleted while uploading: do not leave the new file behind.
-        await storage.delete(key).catch(logLeftover);
+        await storage.delete(key).catch(logLeftover(key));
         throw new HttpError(404, notFound);
       }
       // The replaced file is no longer used.
-      if (current.fileKey) await storage.delete(current.fileKey).catch(logLeftover);
+      if (current.fileKey)
+        await storage.delete(current.fileKey).catch(logLeftover(current.fileKey));
       res.json({ courseCertificate });
     },
   );
@@ -170,13 +173,7 @@ export function registerCourseCertificateRoutes(app: Express, pool: Pool, storag
     if (key && !storage) throw new HttpError(503, noStorage);
     const courseCertificate = await clearFile(pool, id);
     if (!courseCertificate) throw new HttpError(404, notFound);
-    if (key && storage) await storage.delete(key).catch(logLeftover);
+    if (key && storage) await storage.delete(key).catch(logLeftover(key));
     res.json({ courseCertificate });
   });
 }
-
-const logLeftover = (error: unknown) =>
-  console.error(
-    'Could not remove a course certificate file:',
-    error instanceof Error ? error.message : error,
-  );
