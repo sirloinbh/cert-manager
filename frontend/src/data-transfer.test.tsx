@@ -1,10 +1,15 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { DataExport, DataImport } from './data-transfer';
 import { exportApi, importApi } from './data-transfer-data';
+import { createQueryClient } from './lib/query';
+import { queryKeys } from './query-keys';
 import { fakeRoutes, reply } from './test/fake-routes';
 import { must } from './test/must';
+import { useData } from './use-data';
 
 describe('export', () => {
   const downloaded: { name: string; text: string }[] = [];
@@ -79,6 +84,7 @@ test('there is one CSV link for each included table', () => {
     '/api/data-transfer/export/studyStages',
     '/api/data-transfer/export/studyTasks',
     '/api/data-transfer/export/userActions',
+    '/api/data-transfer/export/courseCertificates',
   ]);
 });
 
@@ -95,6 +101,15 @@ describe('import', () => {
     userActions: { added: 1, skipped: 0 },
   };
 
+  // `beside` is another screen that shares the query cache with the card.
+  const renderImport = (beside?: ReactNode) =>
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        {beside}
+        <DataImport />
+      </QueryClientProvider>,
+    );
+
   const pick = (content: string, name = 'backup.json') => {
     const input = screen.getByLabelText('Export file');
     // jsdom's File has no text(), so the one the component calls is supplied.
@@ -107,7 +122,7 @@ describe('import', () => {
     const { sent } = fakeRoutes([
       ['POST', '/api/data-transfer/import', () => reply(200, { result })],
     ]);
-    render(<DataImport />);
+    renderImport();
     pick(JSON.stringify(backup));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/'backup.json' has 3 rows/)).toBeTruthy();
@@ -129,7 +144,7 @@ describe('import', () => {
     fakeRoutes([
       ['POST', '/api/data-transfer/import', () => reply(200, { result: { ...result, files } })],
     ]);
-    render(<DataImport />);
+    renderImport();
     const withFiles = {
       ...backup,
       tables: { ...backup.tables, courseCertificates: [{ file: 'AAAA' }] },
@@ -145,12 +160,47 @@ describe('import', () => {
     ).toBeTruthy();
   });
 
+  test('counts the course certificate rows in the question and in the result', async () => {
+    const counts = { ...result, courseCertificates: { added: 2, skipped: 1 } };
+    fakeRoutes([['POST', '/api/data-transfer/import', () => reply(200, { result: counts })]]);
+    renderImport();
+    const tables = { courseCertificates: [{ id: 1 }, { id: 2 }, { id: 3 }] };
+    pick(JSON.stringify({ version: 2, tables }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/'backup.json' has 3 rows/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText('Added 4 rows, skipped 2 that already existed.')).toBeTruthy();
+  });
+
+  // The server may have finished an import whose answer was lost, so an error refreshes the lists as well.
+  test.each([
+    ['a finished import', () => reply(200, { result }), /Added 2 rows/],
+    ['an import that failed', () => reply(504, { error: 'No answer' }), 'No answer'],
+  ])('%s loads the lists on screen again', async (_name, answer, message) => {
+    let names = ['Before'];
+    const load = vi.fn(() => Promise.resolve(names));
+    function Goals() {
+      const goals = useData(queryKeys.goals, load);
+      return <p>{goals.state === 'ok' ? goals.data.join(', ') : 'Loading'}</p>;
+    }
+    fakeRoutes([['POST', '/api/data-transfer/import', answer]]);
+    renderImport(<Goals />);
+    expect(await screen.findByText('Before')).toBeTruthy();
+    pick(JSON.stringify(backup));
+    const dialog = await screen.findByRole('dialog');
+    names = ['Before', 'Restored'];
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
+    expect(await screen.findByText(message)).toBeTruthy();
+    expect(await screen.findByText('Before, Restored')).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+  });
+
   test('says what happened to the Level plan and results', async () => {
     const level = { restored: false, deleted: 0, added: {} };
     fakeRoutes([
       ['POST', '/api/data-transfer/import', () => reply(200, { result: { ...result, level } })],
     ]);
-    render(<DataImport />);
+    renderImport();
     pick(JSON.stringify(backup));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Import' }));
@@ -163,7 +213,7 @@ describe('import', () => {
 
   test('cancelling sends nothing', async () => {
     const { sent } = fakeRoutes([]);
-    render(<DataImport />);
+    renderImport();
     pick(JSON.stringify(backup));
     const dialog = await screen.findByRole('dialog');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
@@ -173,7 +223,7 @@ describe('import', () => {
 
   test('a file that is not JSON is refused before any question or request', async () => {
     const { sent } = fakeRoutes([]);
-    render(<DataImport />);
+    renderImport();
     pick('not json');
     expect(await screen.findByText(/This is not a JSON file/)).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -189,7 +239,7 @@ describe('import', () => {
           reply(400, { error: 'This file has an unsupported version; this app reads version 1' }),
       ],
     ]);
-    render(<DataImport />);
+    renderImport();
     pick(JSON.stringify({ version: 9, tables: {} }));
     fireEvent.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Import' }),

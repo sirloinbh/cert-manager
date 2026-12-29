@@ -17,6 +17,8 @@ import {
 } from './data-transfer-data';
 import { DownloadIcon, UploadIcon } from './lib/icons';
 import { useNotice } from './lib/use-notice';
+import { queryKeys } from './query-keys';
+import { useWrite } from './use-data';
 
 // The backup card on the Settings page (#210). The CSV buttons are links to the API: the server answers with a
 // download header, so the browser saves the file and the signed-in session cookie goes along. The JSON file is
@@ -86,6 +88,9 @@ export function DataImport() {
     { name: string; file: unknown; rows: number; files: number } | undefined
   >(undefined);
 
+  // Refreshed after an error too: the answer can be lost while the server still finishes the import (#392).
+  const merge = useWrite(importApi.merge, { invalidate: [queryKeys.all] });
+
   const choose = async (event: ChangeEvent<HTMLInputElement>) => {
     const picked = event.target.files?.[0];
     // Choosing the same file again must fire a change, so the input is emptied after reading.
@@ -103,7 +108,7 @@ export function DataImport() {
   const restore = async () => {
     if (!chosen) return;
     try {
-      const { result } = await importApi.merge(chosen.file);
+      const { result } = await merge.mutateAsync(chosen.file);
       status(importSummary(result));
       setChosen(undefined);
     } catch (cause) {
