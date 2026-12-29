@@ -33,7 +33,7 @@ const today = () => '2027-03-08';
 const path = '/api/user-actions';
 const valid = { title: '실기 접수', remindFrom: '2027-03-08' };
 
-test('the list asks for what is due today and answers numeric ids', async () => {
+test('the list asks for every open task and answers numeric ids', async () => {
   const { pool, queries } = fakePool(() => ({ rows: [row] }));
   await withApi(
     pool,
@@ -45,7 +45,7 @@ test('the list asks for what is due today and answers numeric ids', async () => 
     { today },
   );
   assert.deepEqual(queries[0]?.values, ['2027-03-08']);
-  assert.match(queries[0]?.text ?? '', /completed_at IS NULL AND remind_from <= \$1::date/);
+  assert.match(queries[0]?.text ?? '', /WHERE completed_at IS NULL\s+ORDER BY/);
 });
 
 test('a new action fills omitted fields and answers 201', async () => {
@@ -97,6 +97,39 @@ test('an array in place of the title answers one message, not one per check', as
     assert.deepEqual(data, { error: 'Task is required' });
   });
   assert.equal(queries.length, 0);
+});
+
+test('editing replaces the fields, checks them like adding, and answers 404 for a missing task', async () => {
+  let rows: unknown[] = [row];
+  const { pool, queries } = fakePool(() => ({ rows }));
+  await withApi(
+    pool,
+    async (call) => {
+      const body = { ...valid, note: 'Bring the ID card', dueDate: '2027-03-22' };
+      const saved = await call(`${path}/3`, { method: 'PUT', body });
+      assert.equal(saved.status, 200);
+      assert.deepEqual(saved.data, { action });
+      assert.deepEqual(queries[0]?.values, [
+        3,
+        '실기 접수',
+        'Bring the ID card',
+        '',
+        '2027-03-08',
+        '2027-03-22',
+        '2027-03-08',
+      ]);
+
+      const bad = await call(`${path}/3`, { method: 'PUT', body: { ...valid, title: ' ' } });
+      assert.equal(bad.status, 400);
+      assert.equal(queries.length, 1, 'an invalid edit never reaches the database');
+
+      rows = [];
+      const missing = await call(`${path}/9`, { method: 'PUT', body: valid });
+      assert.equal(missing.status, 404);
+      assert.deepEqual(missing.data, { error: 'Custom task not found' });
+    },
+    { today },
+  );
 });
 
 test('completion needs a boolean, and a missing action is a 404', async () => {

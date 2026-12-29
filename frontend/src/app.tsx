@@ -301,6 +301,8 @@ function AppRoutes() {
           <BottomTabBar primary={primaryNav} more={moreNav} />
           {/* Bottom toasts sit above the bottom tab bar (3.5rem plus the phone's safe area) instead of covering it. */}
           <Toaster
+            // An open panel turns pointer input off outside itself; its Undo toast must still take a click (#411).
+            toastOptions={{ className: 'pointer-events-auto' }}
             offset={{ bottom: tabBarClearance }}
             mobileOffset={{ bottom: tabBarClearance }}
           />
