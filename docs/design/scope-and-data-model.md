@@ -165,7 +165,7 @@ These are things the app cannot do for the user, such as registration and checki
 | `due_date`     | `date NULL`                | Deadline. `NULL` if there is no deadline or it has not been announced yet. After `remind_from` |
 | `completed_at` | `timestamptz NULL`         | When it was completed. `NULL` if not yet                                                       |
 
-- Visibility condition (computed): `completed_at IS NULL` and `remind_from <= today`. Nearest deadline first, with tasks that have no deadline last.
+- Alert condition (computed on the screen): `completed_at IS NULL` and `remind_from <= today`. The panel also lists the open tasks whose reminder day is still to come, under "Later", so they can be changed (#411). Nearest deadline first, with tasks that have no deadline last.
 - They are personal data, so they are not seeded in a migration.
 
 ### `course_certificates`: online course completion certificates (#236, `013`)

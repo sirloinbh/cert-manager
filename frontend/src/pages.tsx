@@ -28,6 +28,10 @@ export const LevelPage = lazyPage(() => import('./level/level-page').then((m) =>
 export const PlanProgress = lazyPage(() => import('./plan-weeks').then((m) => m.PlanProgress));
 export const Week = lazyPage(() => import('./plan-weeks').then((m) => m.Week));
 export const Weeks = lazyPage(() => import('./plan-weeks').then((m) => m.Weeks));
+// Not a page, but loaded the same way: the bell is in the entry bundle and its form is rarely opened (#411).
+export const UserActionDialog = lazyPage(() =>
+  import('./user-action-form').then((m) => m.UserActionDialog),
+);
 
 const all = [
   CertificationDetail,
@@ -41,6 +45,7 @@ const all = [
   ExpiringCertifications,
   LevelPage,
   PlanProgress,
+  UserActionDialog,
   Week,
   Weeks,
 ];

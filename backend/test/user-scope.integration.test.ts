@@ -245,6 +245,10 @@ test('two users keep every route family apart, import included', { skip: !url },
       await refused('PATCH', `/api/study-tasks/${String(task)}/completion`, { completed: true });
       await refused('DELETE', `/api/study-tasks/${String(task)}`);
       await refused('DELETE', `/api/study-stages/${String(stage)}`);
+      await refused('PUT', `/api/user-actions/${String(action)}`, {
+        title: 'Hijack',
+        remindFrom: '2027-01-01',
+      });
       await refused('PUT', `/api/user-actions/${String(action)}/completion`, { completed: true });
       await refused('DELETE', `/api/user-actions/${String(action)}`);
       await refused('GET', `/api/course-certificates/${String(course)}`);
