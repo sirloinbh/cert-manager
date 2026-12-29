@@ -28,4 +28,4 @@ Done on 2026-11-03: merged PR #86 (#85), left a comment on [project-standards#39
 
 ## Execution boundary
 
-A merge to `main` deploys to production by itself once CI passes (`deploy/autodeploy.sh`). Manual deploys, syncing the sub-repositories, and creating AWS resources are done only on separate request. Add the ECR repository for the shared infrastructure to the list in `shared-aws-infrastructure` at the first deploy.
+A merge to `main` deploys to production by itself once CI passes (`deploy/autodeploy.sh`). Manual deploys and creating AWS resources are done only on separate request. Add the ECR repository for the shared infrastructure to the list in `shared-aws-infrastructure` at the first deploy.

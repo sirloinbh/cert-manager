@@ -1,5 +1,7 @@
 # Setting up the development environment for a new web app project: handoff document for AI agents
 
+> **Historical document (2026-10-19).** Cert Manager was started from it. It does not describe the app of today: for example the app now has a sign-in, Vitest and Playwright are in use, there are no sub-repositories, and a merge to `main` deploys. The current rules are in [AGENTS.md](../AGENTS.md), [AGENTS.project.md](../AGENTS.project.md) and the [README](../README.md).
+
 This document is the instruction to hand as is to the **AI agent that will set up a new web app project** (Claude Code, Codex, and others). It is based on the development environment actually run and verified in `sirloinbh/workout-memo`. The agent reads this document from start to finish and then follows the [11. Bootstrap checklist](#11-bootstrap-checklist) in order.
 
 - Reference date: 2026-10-19 (Asia/Seoul). Version numbers are the values whose behavior was verified on that day. When you start a new project, check the official support status again, and record the reason if you change a version.
