@@ -120,6 +120,7 @@ function fakeApi(
     ['GET', '/api/user-actions', () => reply(200, { today, actions: [] })],
     ['GET', '/api/exam-attempts/latest', () => reply(200, { today, attempts: [] })],
     ['GET', '/api/study-tasks/today', () => reply(200, { today, tasks: options.todayTasks ?? [] })],
+    ['GET', '/api/study-tasks/progress', () => reply(200, { goals: [] })],
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [goal] })],
     ['GET', '/api/certifications/1', () => reply(200, { today, certification: goal })],
     ['GET', '/api/certifications/1/attempts', () => reply(200, { today, attempts: [] })],
@@ -460,6 +461,23 @@ test('a deleted task leaves at once and is deleted for good when the page is lef
   await waitFor(() =>
     expect(api.sent.find((item) => item.method === 'DELETE')?.path).toBe('/api/study-tasks/12'),
   );
+});
+
+test('leaving the goal page sends the delete and takes its Undo away (#398)', async () => {
+  const api = await openDetail({ stages: [week()] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Delete 기출 풀기' }));
+  expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
+  // The toaster is mounted above the routes, so it stays while the page changes.
+  fireEvent.click(screen.getByRole('link', { name: 'Certification list' }));
+  await waitFor(() =>
+    expect(api.sent.find((item) => item.method === 'DELETE')?.path).toBe('/api/study-tasks/12'),
+  );
+  // Well under the 6 seconds after which the toast goes away by itself.
+  await waitFor(
+    () => expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument(),
+    { timeout: 2000 },
+  );
+  expect(api.sent.filter((item) => item.method === 'DELETE')).toHaveLength(1);
 });
 
 test('Undo brings a deleted task back in its place and sends no delete (#289)', async () => {
