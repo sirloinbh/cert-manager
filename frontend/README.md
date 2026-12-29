@@ -1,3 +1,3 @@
 # Certification manager frontend
 
-A deploy repository synced by subtree from `frontend/` of the umbrella repository `sirloinbh/cert-manager`. Make changes through issues and PRs in the umbrella repository.
+The React app of Cert Manager, an npm workspace of this repository; how to run and test it is in [CONTRIBUTING.md](../CONTRIBUTING.md).

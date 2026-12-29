@@ -1,3 +1,3 @@
 # Certification manager backend
 
-A deploy repository synced by subtree from `backend/` of the umbrella repository `sirloinbh/cert-manager`. Make changes through issues and PRs in the umbrella repository.
+The Express API of Cert Manager, an npm workspace of this repository; how to run and test it is in [CONTRIBUTING.md](../CONTRIBUTING.md).
