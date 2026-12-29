@@ -74,7 +74,7 @@ Copy them as they are into the new project's `AGENTS.md` too.
 | Tests           | `node:test` + `tsx --test`                          | Built into Node                                            | Unit, DB integration, UI (chapter 6 below)             |
 | Containers      | Docker Compose                                      | —                                                          | 3 services: db, api, web                               |
 | CI              | GitHub Actions                                      | —                                                          | Full check + DB integration + Docker build             |
-| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploys do not use it; see `deploy/autodeploy.sh`)        |
+| Infrastructure  | Terraform / AWS provider                            | `>= 1.6.0` / `~> 5.0`                                      | ECR and budget alerts (deploy does not use it)         |
 
 ### 3.2 [Recommended, not adopted] Candidates to adopt when needed
 
