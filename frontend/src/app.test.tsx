@@ -167,7 +167,9 @@ test('a page chosen in the More menu gets the focus once the menu has closed (#4
   health({ today: '2026-10-26' });
   render(<App />);
   fireEvent.click(screen.getByRole('button', { name: 'More' }));
-  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('link', { name: 'Settings' }));
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('link', { name: 'Settings' }),
+  );
   expect(document.title).toBe('Settings - Cert Manager');
   await waitFor(() => expect(screen.getByRole('main')).toHaveFocus());
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
