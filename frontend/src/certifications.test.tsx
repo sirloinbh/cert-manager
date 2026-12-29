@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeAll, expect, test } from 'vitest';
 
 import { App } from './app';
@@ -522,6 +523,55 @@ test('a form with problems lists them above, marks the fields and sends nothing 
   // Typing clears that field's message.
   fireEvent.change(screen.getByLabelText('Certification name'), { target: { value: 'AWS' } });
   expect(screen.getByLabelText('Certification name')).not.toHaveAttribute('aria-invalid');
+});
+
+const summaryName = { name: 'Fix these before saving' };
+const chooseValidity = (label: string) =>
+  within(screen.getByRole('radiogroup', { name: 'Validity' })).getByRole('radio', { name: label });
+
+test('typing on a clean form keeps the focus and shows no summary (#396)', async () => {
+  fakeApi();
+  const user = userEvent.setup();
+  open('/certifications/new');
+  const name = await screen.findByLabelText('Certification name');
+  await user.click(name);
+  // The keyboard types into whatever has focus, so a stolen focus loses the rest of the text.
+  await user.keyboard('AWS SAA');
+  expect(name).toHaveValue('AWS SAA');
+  expect(name).toHaveFocus();
+  expect(screen.queryByRole('region', summaryName)).toBeNull();
+
+  await user.click(chooseValidity(validityLabels.months));
+  const months = screen.getByLabelText('Validity months');
+  await user.click(months);
+  await user.keyboard('24');
+  expect(months).toHaveValue('24');
+  expect(months).toHaveFocus();
+  expect(screen.queryByRole('region', summaryName)).toBeNull();
+});
+
+test('a corrected field leaves the summary, and the last one closes it (#396)', async () => {
+  fakeApi();
+  const user = userEvent.setup();
+  open('/certifications/new');
+  const name = await screen.findByLabelText('Certification name');
+  await user.click(chooseValidity(validityLabels.months));
+  await user.click(screen.getByRole('button', { name: 'Add' }));
+  const links = () =>
+    within(screen.getByRole('region', summaryName))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+  expect(links()).toHaveLength(2);
+
+  await user.click(name);
+  await user.keyboard('AWS');
+  expect(name).toHaveValue('AWS');
+  expect(name).toHaveFocus();
+  expect(links()).toEqual(['Validity months: Enter the validity in whole months, 1 or more']);
+
+  // Without the months field there is nothing left to fix.
+  await user.click(chooseValidity(validityLabels.none));
+  expect(screen.queryByRole('region', summaryName)).toBeNull();
 });
 
 test('the quick chips fill the exam date and the months field steps (#287)', async () => {

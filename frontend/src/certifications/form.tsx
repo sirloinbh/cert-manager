@@ -103,11 +103,11 @@ export function FormFields({
     >
       <ErrorSummary
         focusKey={attempts}
-        errors={(Object.keys(problems) as (keyof Problems)[]).map((name) => ({
-          name,
-          label: problemLabels[name],
-          message: problems[name] ?? '',
-        }))}
+        // A cleared problem stays as a key without a message; listing it would open the summary and take focus (#396).
+        errors={(Object.keys(problems) as (keyof Problems)[]).flatMap((name) => {
+          const message = problems[name];
+          return message ? [{ name, label: problemLabels[name], message }] : [];
+        })}
       />
       <div className="flex flex-col gap-2">
         <Label htmlFor={`${id}-name`}>Certification name</Label>
@@ -261,7 +261,11 @@ export function FormFields({
             label="Validity"
             options={validityKinds.map((value) => ({ value, label: validityLabels[value] }))}
             value={form.validityKind}
-            onValueChange={set('validityKind')}
+            onValueChange={(value) => {
+              set('validityKind')(value);
+              // The months field comes and goes with this choice, and its message goes with it.
+              setProblems((current) => ({ ...current, validityMonths: undefined }));
+            }}
           />
         </div>
         {form.validityKind === 'months' ? (
