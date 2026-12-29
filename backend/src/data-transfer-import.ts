@@ -6,7 +6,7 @@ import { onlyRow } from './data/rows.js';
 import type { ImportFile } from './data-transfer-file.js';
 import { type LevelRestoreSummary, restoreLevel } from './standard/level.js';
 import type { ObjectStorage } from './storage.js';
-import { currentIsOwner } from './user-scope.js';
+import { currentIsOwner, currentUserId } from './user-scope.js';
 
 // Restore from an export file by merging it in, keeping what exists (#211, user decision 2026-11-27):
 // a row whose natural key is already in the database is skipped and never overwritten, and every other
@@ -97,6 +97,12 @@ export async function mergeImport(
   /** Collects every key written to storage, so the caller can remove them when the transaction rolls back. */
   written: string[] = [],
 ): Promise<ImportResult> {
+  // One import at a time per user (#391): a second one, such as a retry after a lost answer, waits here until the first
+  // has ended, and then finds its rows and skips them. The transaction's end releases the lock.
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    `cert-manager import ${currentUserId() ?? ''}`,
+  ]);
+
   const { tables } = file;
   const result: ImportResult = {
     certifications: { added: 0, skipped: 0 },
