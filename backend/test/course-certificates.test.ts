@@ -175,6 +175,11 @@ test('a PNG, JPEG or PDF is stored, the record answers its type, and the old fil
       assert.equal(download.status, 200);
       assert.equal(download.headers.get('content-type'), 'application/pdf');
       assert.equal(download.headers.get('x-content-type-options'), 'nosniff');
+      // Chrome and Edge open a PDF with this policy, `sandbox` included (#401).
+      assert.equal(
+        download.headers.get('content-security-policy'),
+        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox",
+      );
       assert.deepEqual(Buffer.from(await download.arrayBuffer()), pdf);
     },
   );
