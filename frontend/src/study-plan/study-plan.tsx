@@ -17,6 +17,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
+import { UnsavedChangesDialog } from '../components/unsaved-changes/unsaved-changes-dialog';
 import { RequestError } from '../lib/api';
 import { useCreateKey } from '../lib/create-key';
 import { plural } from '../lib/format';
@@ -32,6 +33,7 @@ import {
   withChoices,
 } from '../study-plan-data';
 import { useEditableData, useWrite } from '../use-data';
+import { useLeaveGuard } from '../use-leave-guard';
 import { useSectionFocus } from '../use-section-focus';
 import { ItemForm, ProgressLine } from './item-form';
 import {
@@ -100,6 +102,8 @@ export function StudyPlan({
     target: { kind: 'stage', stage: null },
   });
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const leave = useLeaveGuard(editing.open && dirty);
   // What was chosen for tasks still being saved. A click before the answer arrives is ignored.
   const [checking, setChecking] = useState<Record<number, boolean>>({});
   const focus = useSectionFocus();
@@ -363,7 +367,9 @@ export function StudyPlan({
       <Dialog
         open={editing.open}
         // Closing during a save would lose its error and invite a duplicate.
-        onOpenChange={(next) => !saving && setEditing((current) => ({ ...current, open: next }))}
+        onOpenChange={(next) =>
+          !saving && leave.guard(() => setEditing((current) => ({ ...current, open: next })))
+        }
       >
         <DialogContent onCloseAutoFocus={focus.restore}>
           <DialogHeader>
@@ -382,6 +388,7 @@ export function StudyPlan({
                 endDate: target.stage?.endDate ?? null,
               }}
               onSubmit={save}
+              onDirtyChange={setDirty}
             />
           ) : (
             <ItemForm
@@ -390,10 +397,12 @@ export function StudyPlan({
               fields={taskFields}
               dates={{ dueDate: target.task?.dueDate ?? null }}
               onSubmit={save}
+              onDirtyChange={setDirty}
             />
           )}
         </DialogContent>
       </Dialog>
+      <UnsavedChangesDialog {...leave.dialogProps} />
     </section>
   );
 }

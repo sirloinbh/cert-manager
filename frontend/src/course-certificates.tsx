@@ -1,5 +1,5 @@
 import { GraduationCap } from 'lucide-react';
-import { type FormEvent, type MouseEvent, useId, useState } from 'react';
+import { type FormEvent, type MouseEvent, useEffect, useId, useState } from 'react';
 
 import { SaveButton } from './components/save-button/save-button';
 import { Button } from './components/ui/button';
@@ -21,6 +21,7 @@ import { PageHeader } from './components/ui/page-header';
 import { SkeletonList } from './components/ui/skeleton';
 import { toast } from './components/ui/sonner';
 import { Textarea } from './components/ui/textarea';
+import { UnsavedChangesDialog } from './components/unsaved-changes/unsaved-changes-dialog';
 import {
   type CourseCertificate,
   courseCertificateApi,
@@ -31,7 +32,7 @@ import {
   hoursText,
   newestFirst,
 } from './course-certificate-data';
-import { toNumber } from './form-fields';
+import { changed, toNumber } from './form-fields';
 import { RequestError } from './lib/api';
 import { useCreateKey } from './lib/create-key';
 import { formatDate } from './lib/format';
@@ -39,6 +40,7 @@ import { AddIcon, DeleteIcon, EditIcon, ExternalLinkIcon } from './lib/icons';
 import { errorText, useNotice } from './lib/use-notice';
 import { queryKeys } from './query-keys';
 import { useEditableData, useWrite } from './use-data';
+import { useLeaveGuard } from './use-leave-guard';
 import { useSectionFocus } from './use-section-focus';
 
 /** What the owner chose for the file: nothing, a new one, or to remove the current one. */
@@ -72,9 +74,12 @@ const fromRecord = (item: CourseCertificate): Form => ({
 function CertificateForm({
   record,
   onSubmit,
+  onDirtyChange,
 }: {
   record: CourseCertificate | null;
   onSubmit: (input: CourseCertificateInput, file: FileChange) => Promise<unknown>;
+  /** Tells the dialog whether the form holds input that closing would drop (#412). */
+  onDirtyChange: (dirty: boolean) => void;
 }) {
   const id = useId();
   const notice = useNotice();
@@ -82,6 +87,12 @@ function CertificateForm({
   const [pending, setPending] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [removeFile, setRemoveFile] = useState(false);
+  const [start] = useState(form);
+  const dirty = changed(form, start) || file !== null || removeFile;
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   const set = (key: keyof Form) => (value: string) => setForm((c) => ({ ...c, [key]: value }));
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -274,6 +285,8 @@ export function CourseCertificates() {
     record: null,
   });
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const leave = useLeaveGuard(editing.open && dirty);
   const focus = useSectionFocus();
   const openForm = (event: MouseEvent<HTMLElement>, record: CourseCertificate | null) => {
     focus.remember(event);
@@ -434,7 +447,9 @@ export function CourseCertificates() {
       ) : null}
       <Dialog
         open={editing.open}
-        onOpenChange={(open) => !saving && setEditing((current) => ({ ...current, open }))}
+        onOpenChange={(open) =>
+          !saving && leave.guard(() => setEditing((current) => ({ ...current, open })))
+        }
       >
         <DialogContent onCloseAutoFocus={focus.restore}>
           <DialogHeader>
@@ -446,9 +461,11 @@ export function CourseCertificates() {
             key={editing.record?.id ?? 'new'}
             record={editing.record}
             onSubmit={(input, change) => save(editing.record, input, change)}
+            onDirtyChange={setDirty}
           />
         </DialogContent>
       </Dialog>
+      <UnsavedChangesDialog {...leave.dialogProps} />
     </section>
   );
 }

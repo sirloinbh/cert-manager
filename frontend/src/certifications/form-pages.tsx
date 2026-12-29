@@ -18,6 +18,7 @@ import { formatDate, plural } from '../lib/format';
 import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useData, useWrite } from '../use-data';
+import { savedState } from '../use-leave-guard';
 import { FormFields } from './form';
 import { emptyForm, toForm } from './form-data';
 import { isNotFound, loadOne, notFoundText } from './shared-data';
@@ -39,7 +40,7 @@ export function NewCertification({ paths }: { paths: CertificationPaths }) {
   const create = async (input: CertificationInput) => {
     const { certification } = await createGoal.mutateAsync(input);
     toast.success(`Added the '${certification.name}' goal`);
-    void navigate(paths.detail(certification.id));
+    void navigate(paths.detail(certification.id), { state: savedState });
   };
   return (
     <section aria-labelledby="page-title" className="flex flex-col gap-6">
@@ -70,7 +71,7 @@ export function EditCertification({ paths }: { paths: CertificationPaths }) {
     toast.success(
       changed > 0 ? `Saved. Changed the expiry date of ${plural(changed, 'attempt')}` : 'Saved',
     );
-    void navigate(paths.detail(certification.id));
+    void navigate(paths.detail(certification.id), { state: savedState });
   };
   const update = async (input: CertificationInput) => {
     const saved = loaded.state === 'ok' ? loaded.data.certification : input;

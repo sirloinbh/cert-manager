@@ -27,10 +27,13 @@ import { Notice } from '../components/ui/notice';
 import { NumberInput } from '../components/ui/number-input';
 import { SegmentedControl } from '../components/ui/segmented-control';
 import { Textarea } from '../components/ui/textarea';
+import { UnsavedChangesDialog } from '../components/unsaved-changes/unsaved-changes-dialog';
+import { changed } from '../form-fields';
 import { useNotice } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useData } from '../use-data';
 import { useGradeScales } from '../use-grade-scales';
+import { useLeaveGuard } from '../use-leave-guard';
 import { FormState, toInput } from './form-data';
 import { loadList } from './shared-data';
 
@@ -58,10 +61,16 @@ export function FormFields({
   initial: FormState;
   submitLabel: string;
   cancelTo: string;
-  /** Resolves with false when nothing was sent, so the form can be used again. */
+  /**
+   * Resolves with false when nothing was sent, so the form can be used again. A page change after the save passes
+   * `savedState`, or the form asks about the input it still holds.
+   */
   onSubmit: (input: CertificationInput) => Promise<unknown>;
 }) {
   const [form, setForm] = useState(initial);
+  // A refresh of the goal can change `initial` while the form is open, so what it opened with is kept.
+  const [start] = useState(initial);
+  const leave = useLeaveGuard(changed(form, start));
   const [pending, setPending] = useState(false);
   // #287 Checked in the form before a request, so each problem is next to its field and listed above the form.
   const [problems, setProblems] = useState<Problems>({});
@@ -308,6 +317,7 @@ export function FormFields({
           <Link to={cancelTo}>Cancel</Link>
         </Button>
       </StickyActionBar>
+      <UnsavedChangesDialog {...leave.dialogProps} />
     </form>
   );
 }

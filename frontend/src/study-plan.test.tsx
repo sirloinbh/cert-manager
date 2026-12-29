@@ -738,3 +738,14 @@ test('deleting the last stage still offers adding one when reloading fails', asy
   expect(await screen.findByText('Could not reload')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Add stage' })).toBeInTheDocument();
 });
+
+test('closing a changed task asks first and keeps the text when editing goes on (#412)', async () => {
+  await openDetail({ stages: [week()] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit 기출 풀기' }));
+  change('Task', 'half typed');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  const question = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(question).not.toBeInTheDocument());
+  expect(screen.getByLabelText('Task')).toHaveValue('half typed');
+});

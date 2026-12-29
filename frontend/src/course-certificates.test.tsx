@@ -404,3 +404,29 @@ test('editing can remove the current file', async () => {
   await waitFor(() => expect(screen.queryByRole('img')).toBeNull());
   expect(sent.some((call) => call.method === 'DELETE' && call.path.endsWith('/1/file'))).toBe(true);
 });
+
+test('closing a changed form asks first, and a clean one closes at once (#412)', async () => {
+  fakeApi([react]);
+  open();
+  const editButton = await screen.findByRole('button', { name: 'Edit Complete React' });
+  fireEvent.click(editButton);
+  fireEvent.click(
+    within(await screen.findByRole('dialog')).getByRole('button', { name: 'Cancel' }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+  fireEvent.click(editButton);
+  const title = within(await screen.findByRole('dialog')).getByLabelText('Title');
+  fireEvent.change(title, { target: { value: 'Half typed' } });
+  fireEvent.keyDown(title, { key: 'Escape' });
+  const question = await screen.findByRole('dialog', { name: 'Discard unsaved changes?' });
+  fireEvent.click(within(question).getByRole('button', { name: 'Keep editing' }));
+  await waitFor(() => expect(question).not.toBeInTheDocument());
+  expect(title).toHaveValue('Half typed');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(editButton).toHaveFocus());
+  expect(screen.getByText('Complete React')).toBeInTheDocument();
+});

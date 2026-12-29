@@ -18,6 +18,7 @@ import { EmptyState } from '../components/ui/empty-state';
 import { Notice } from '../components/ui/notice';
 import { SkeletonList } from '../components/ui/skeleton';
 import { toast } from '../components/ui/sonner';
+import { UnsavedChangesDialog } from '../components/unsaved-changes/unsaved-changes-dialog';
 import {
   currentAttempt,
   type ExamAttempt,
@@ -36,6 +37,7 @@ import { AddIcon, DeleteIcon, EditIcon } from '../lib/icons';
 import { errorText } from '../lib/use-notice';
 import { queryKeys } from '../query-keys';
 import { useEditableData, useWrite } from '../use-data';
+import { useLeaveGuard } from '../use-leave-guard';
 import { useSectionFocus } from '../use-section-focus';
 import { outcomeTone, outcomeVariant, resultText } from './attempt-data';
 import { ExpiryLine } from './attempt-display';
@@ -131,6 +133,8 @@ export function ExamAttempts({
     if (params.has('record')) setParams({}, { replace: true });
   }, [params, setParams]);
   const [saving, setSaving] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const leave = useLeaveGuard(editing.open && dirty);
   const key = useCreateKey();
   // The status stays while the question closes, like the attempt above.
   const [question, setQuestion] = useState<{ open: boolean; status: Status }>({
@@ -284,7 +288,9 @@ export function ExamAttempts({
       <Dialog
         open={editing.open}
         // Closing during a save would lose its error and invite a duplicate.
-        onOpenChange={(open) => !saving && setEditing((current) => ({ ...current, open }))}
+        onOpenChange={(open) =>
+          !saving && leave.guard(() => setEditing((current) => ({ ...current, open })))
+        }
       >
         <DialogContent onCloseAutoFocus={focus.restore}>
           <DialogHeader>
@@ -297,9 +303,11 @@ export function ExamAttempts({
             attempt={editing.attempt}
             examDate={editing.examDate}
             onSubmit={(input) => save(editing.attempt, input)}
+            onDirtyChange={setDirty}
           />
         </DialogContent>
       </Dialog>
+      <UnsavedChangesDialog {...leave.dialogProps} />
       <ConfirmDialog
         open={question.open}
         onOpenChange={(open) => setQuestion((current) => ({ ...current, open }))}
