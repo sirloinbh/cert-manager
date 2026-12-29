@@ -258,7 +258,7 @@ const routes: Record<string, Operation> = {
 
   'GET /api/search': {
     summary:
-      'Search certifications for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
+      'Search certification goals, course certificates, study stages and study tasks for every word of q (1-100 characters, ignoring case); at most 20 records, newest first; answers { results } of { title, href, kind, snippet }',
     query: searchQuery,
     status: [200, 400],
   },

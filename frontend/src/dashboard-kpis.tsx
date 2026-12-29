@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Link } from 'react-router';
 
 import {
@@ -10,19 +11,22 @@ import {
 import { BentoGrid, BentoItem } from './components/dashboard/grids';
 import { KpiCard } from './components/kpi-card/kpi-card';
 import { addDays, weekStart } from './components/period-nav/periods';
+import { Button } from './components/ui/button';
 import { examAttemptApi, expiringSoon } from './exam-attempt-data';
 import { plural } from './lib/format';
 import { queryKeys } from './query-keys';
 import { studyPlanApi } from './study-plan-data';
-import { useData } from './use-data';
+import { type Loaded, useData } from './use-data';
 
 const linkClass =
   'block rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 [&>*]:h-full';
 
+const missing = ({ state }: Loaded<unknown>) => (state === 'error' ? 'Could not load' : 'Loading');
+
 /**
  * #290 The summary's lead cards: days to the next exam, study tasks left this week and certificates close to expiring.
- * Each is a link to where its detail is; a card whose data is still loading or failed shows a dash, and the lists
- * below it keep their own loading and error states.
+ * Each is a link to where its detail is; a card whose data is still loading or failed shows a dash and says which. The
+ * lists below offer a retry for the goals and attempts; only this row loads the week, so its card has its own (#405).
  */
 export function DashboardKpis({ today, paths }: { today: string; paths: CertificationPaths }) {
   const first = weekStart(today);
@@ -30,6 +34,8 @@ export function DashboardKpis({ today, paths }: { today: string; paths: Certific
   const goals = useData(queryKeys.goals, () => certificationApi.list());
   const week = useData(queryKeys.taskRange(first, last), () => studyPlanApi.range(first, last));
   const latest = useData(queryKeys.latestAttempts, () => examAttemptApi.latest());
+
+  const weekCard = useRef<HTMLAnchorElement>(null);
 
   const next = goals.state === 'ok' ? upcomingExams(goals.data.certifications, 1)[0] : undefined;
   const dueThisWeek = week.state === 'ok' ? week.data.tasks : undefined;
@@ -55,13 +61,13 @@ export function DashboardKpis({ today, paths }: { today: string; paths: Certific
                   : goals.data.certifications.some((item) => item.targetExamDate !== null)
                     ? 'No upcoming exam'
                     : 'No exam date set'
-                : 'Loading'
+                : missing(goals)
             }
           />
         </Link>
       </BentoItem>
-      <BentoItem>
-        <Link to="/dashboard?view=week" className={linkClass}>
+      <BentoItem className="relative">
+        <Link ref={weekCard} to="/dashboard?view=week" className={linkClass}>
           <KpiCard
             label="Study tasks left this week"
             value={left === undefined ? '–' : String(left)}
@@ -69,10 +75,27 @@ export function DashboardKpis({ today, paths }: { today: string; paths: Certific
             foot={
               dueThisWeek
                 ? `${dueThisWeek.length - (left ?? 0)} of ${plural(dueThisWeek.length, 'task')} done`
-                : 'Loading'
+                : missing(week)
             }
           />
         </Link>
+        {week.state === 'error' ? (
+          // Beside the link, not in it. The wrapper keeps BentoItem from stretching the button.
+          <div className="absolute right-3 bottom-3 h-auto!">
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label="Try again to load this week's study tasks"
+              onClick={() => {
+                week.retry();
+                // The button goes away while the week loads.
+                weekCard.current?.focus();
+              }}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : null}
       </BentoItem>
       <BentoItem>
         <Link
@@ -87,7 +110,7 @@ export function DashboardKpis({ today, paths }: { today: string; paths: Certific
                 ? `${expiring[0].name} · ${expiring[0].daysUntilExpiry === null ? 'no date' : deadlineCountdown(expiring[0].daysUntilExpiry)}`
                 : expiring
                   ? 'None within 90 days'
-                  : 'Loading'
+                  : missing(latest)
             }
           />
         </Link>
