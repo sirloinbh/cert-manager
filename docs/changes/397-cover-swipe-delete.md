@@ -17,6 +17,7 @@ A study task row can be swiped open to a Delete button that lies behind it and d
 
 - Typecheck, ESLint and Prettier on the changed files, and `frontend/src/study-plan.test.tsx`.
 - The new e2e check needs a database and the dev servers, so it runs only in CI: this PC is short of memory and its PostgreSQL is stopped. The row was not looked at by hand.
+- CI ran the check on the old row first (the commit with only the test, PR #427): it failed at both widths, because the button could be tapped along the row's edge.
 
 ## Limits
 
