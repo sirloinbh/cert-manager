@@ -28,3 +28,5 @@ The backup import reads up to 64 MB in one request. Its parsing and validation (
 | 61.7 MB (the same and text), three in a row | 200 for all three | 488 MB                     |
 
 It fits, with little room before swap is used. Not tested: a whole restore with the database and file storage in a container under the limit, because Docker does not run on this PC.
+
+The `web` container matters too: nginx stores the whole request body in `/var/cache/nginx`, a tmpfs that counts as its memory. By calculation one restore of 62 MB fits in the 128m with swap, but two at the same time do not. A card in project-standards covers passing the body through unbuffered.
