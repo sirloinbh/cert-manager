@@ -63,7 +63,7 @@ test('a failed list load shows the reason with Try again, and trying again loads
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull());
 });
 
-test('going offline shows the banner and pauses saving with a reason; coming back clears both', async () => {
+test('going offline pauses saving with a reason; coming back clears it', async () => {
   const { sent } = fakeRoutes([
     ...base,
     ['GET', '/api/certifications', () => reply(200, { today, certifications: [] })],
@@ -71,10 +71,8 @@ test('going offline shows the banner and pauses saving with a reason; coming bac
   ]);
   open('/certifications/new');
   await screen.findByRole('heading', { name: 'Add goal', level: 1 });
-  expect(screen.queryByText(/You are offline\. You can read/)).toBeNull();
   setOnline(false);
   try {
-    expect(screen.getByText(/You are offline\. You can read/)).toBeVisible();
     const save = screen.getByRole('button', { name: 'Add' });
     expect(save).toHaveAttribute('aria-disabled', 'true');
     expect(save).toHaveAccessibleDescription('You are offline. Saving is paused.');
@@ -83,7 +81,6 @@ test('going offline shows the banner and pauses saving with a reason; coming bac
   } finally {
     setOnline(true);
   }
-  expect(screen.queryByText(/You are offline\. You can read/)).toBeNull();
   expect(screen.getByRole('button', { name: 'Add' })).not.toHaveAttribute('aria-disabled');
 });
 

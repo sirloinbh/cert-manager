@@ -20,7 +20,7 @@ export function RouteChange({
 
   const title = titles.find(([path]) => matchPath(path, pathname))?.[1];
   useEffect(() => {
-    document.title = title ? `${title} - ${appName}` : appName;
+    document.title = title ? `${title} · ${appName}` : appName;
   }, [title, appName]);
 
   useEffect(() => {

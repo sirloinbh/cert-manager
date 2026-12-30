@@ -647,8 +647,12 @@ test('the issuer field offers the issuers already used and still takes a new one
   open('/certifications/new');
   const field = await screen.findByLabelText('Issuer');
   fireEvent.focus(field);
-  fireEvent.keyDown(field, { key: 'ArrowDown' });
-  fireEvent.click(await screen.findByRole('option', { name: 'YBM' }));
+  // The used issuers load after the form, and the arrow key opens the list only once they are there.
+  const option = await waitFor(() => {
+    fireEvent.keyDown(field, { key: 'ArrowDown' });
+    return screen.getByRole('option', { name: 'YBM' });
+  });
+  fireEvent.click(option);
   expect(field).toHaveValue('YBM');
   fireEvent.change(field, { target: { value: 'Pearson' } });
   expect(field).toHaveValue('Pearson');
